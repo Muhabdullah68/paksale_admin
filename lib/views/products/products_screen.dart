@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import 'package:data_table_2/data_table_2.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import '../../models/product_model.dart';
 import '../../services/firebase_service.dart';
 import '../../constants/app_colors.dart';
@@ -22,12 +23,21 @@ class _ProductsScreenState extends State<ProductsScreen> {
   ProductStatus? _statusFilter;
   bool? _featuredFilter;
   String? _platformFilter; // null | 'web' | 'app' | 'both'
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+  bool _sortNewestFirst = true;
 
   @override
   void initState() {
     super.initState();
     _statusFilter = widget.initialStatus;
     _featuredFilter = widget.filterFeatured;
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   @override
@@ -133,7 +143,18 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ],
             ),
             const SizedBox(height: 40),
-            _buildSectionHeader('Marketplace Listings', Icons.inventory_2_rounded),
+            Row(
+              children: [
+                Expanded(
+                  child: _buildSectionHeader(
+                      'Marketplace Listings', Icons.inventory_2_rounded),
+                ),
+                const SizedBox(width: 16),
+                _buildSearchField(),
+                const SizedBox(width: 12),
+                _buildSortDropdown(),
+              ],
+            ),
             const SizedBox(height: 16),
             Expanded(
               child: RepaintBoundary(
@@ -160,7 +181,21 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       }
                       
                       var products = snapshot.data ?? [];
-                      
+
+                      // Apply local search (title / seller / city / village /
+                      // category / id).
+                      final query = _searchQuery.trim().toLowerCase();
+                      if (query.isNotEmpty) {
+                        products = products.where((p) {
+                          return p.title.toLowerCase().contains(query) ||
+                              p.sellerId.toLowerCase().contains(query) ||
+                              p.city.toLowerCase().contains(query) ||
+                              p.village.toLowerCase().contains(query) ||
+                              p.category.toLowerCase().contains(query) ||
+                              p.id.toLowerCase().contains(query);
+                        }).toList();
+                      }
+
                       // Apply local filters
                       if (_statusFilter != null) {
                         products = products.where((p) => p.status == _statusFilter).toList();
@@ -171,6 +206,12 @@ class _ProductsScreenState extends State<ProductsScreen> {
                       if (_platformFilter != null) {
                         products = products.where((p) => p.platform == _platformFilter).toList();
                       }
+
+                      // Order by date posted (newest first by default).
+                      products = List<ProductModel>.of(products)
+                        ..sort((a, b) => _sortNewestFirst
+                            ? b.createdAt.compareTo(a.createdAt)
+                            : a.createdAt.compareTo(b.createdAt));
                       
                       return DataTable2(
                         columnSpacing: 12,
@@ -183,6 +224,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                           DataColumn2(label: Text('Title'), size: ColumnSize.L),
                           DataColumn(label: Text('Price (QAR)')),
                           DataColumn(label: Text('Location')),
+                          DataColumn(label: Text('Posted')),
                           DataColumn(label: Text('Platform')),
                           DataColumn(label: Text('Status')),
                           DataColumn(label: Text('Actions')),
@@ -238,6 +280,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                             DataCell(Text(product.title, style: GoogleFonts.inter(fontWeight: FontWeight.w500))),
                             DataCell(Text(product.price.toStringAsFixed(0), style: GoogleFonts.inter(fontWeight: FontWeight.bold))),
                             DataCell(Text('${product.city}, ${product.village}', style: GoogleFonts.inter(fontSize: 12))),
+                            DataCell(Text(
+                              DateFormat('dd MMM yyyy, hh:mm a').format(product.createdAt),
+                              style: GoogleFonts.inter(fontSize: 12),
+                            )),
                             DataCell(_buildPlatformChip(product.platform)),
                             DataCell(_buildStatusChip(product.status)),
                             DataCell(Row(
@@ -309,6 +355,67 @@ class _ProductsScreenState extends State<ProductsScreen> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSearchField() {
+    return SizedBox(
+      width: 260,
+      child: TextField(
+        controller: _searchController,
+        onChanged: (value) => setState(() => _searchQuery = value),
+        decoration: InputDecoration(
+          hintText: 'Search title, seller, city…',
+          hintStyle: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
+          prefixIcon: const Icon(Icons.search, size: 20),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.close, size: 18),
+                  onPressed: () {
+                    _searchController.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                )
+              : null,
+          isDense: true,
+          filled: true,
+          fillColor: Colors.white,
+          contentPadding: const EdgeInsets.symmetric(vertical: 10),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: AppColors.border),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide(color: AppColors.border),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSortDropdown() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border),
+      ),
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<bool>(
+          value: _sortNewestFirst,
+          icon: const Icon(Icons.sort_rounded, size: 18),
+          hint: Text('Sort', style: GoogleFonts.inter(fontSize: 13)),
+          items: const [
+            DropdownMenuItem(value: true, child: Text('Recently Added')),
+            DropdownMenuItem(value: false, child: Text('Oldest First')),
+          ],
+          onChanged: (val) {
+            if (val != null) setState(() => _sortNewestFirst = val);
+          },
         ),
       ),
     );
