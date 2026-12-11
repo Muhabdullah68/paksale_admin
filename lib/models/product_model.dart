@@ -50,13 +50,14 @@ class ProductModel {
   });
 
   factory ProductModel.fromMap(Map<String, dynamic> map, String id) {
+    final rawImages = (map['imageUrls'] ?? map['images'] ?? []) as List;
     return ProductModel(
       id: id,
       sellerId: map['sellerId'] ?? '',
       title: map['title'] ?? '',
       description: map['description'] ?? '',
       price: (map['price'] ?? 0.0).toDouble(),
-      images: List<String>.from(map['images'] ?? []),
+      images: rawImages.map((e) => e.toString()).where((e) => e.isNotEmpty).toList(),
       category: map['category'] ?? '',
       subCategory: map['subCategory'],
       status: ProductStatus.values.firstWhere(
@@ -84,7 +85,8 @@ class ProductModel {
       'title': title,
       'description': description,
       'price': price,
-      'images': images.take(2).toList(), // Enforce 2 photos limit on save
+      'images': images,
+      'imageUrls': images,
       'category': category,
       'subCategory': subCategory,
       'status': status.toString().split('.').last,
