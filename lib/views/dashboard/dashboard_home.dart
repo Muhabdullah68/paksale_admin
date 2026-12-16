@@ -26,7 +26,7 @@ class DashboardHome extends StatelessWidget {
     return Container(
       color: AppColors.background,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
+        padding: EdgeInsets.symmetric(horizontal: MediaQuery.of(context).size.width < 700 ? 16 : 32, vertical: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -54,84 +54,21 @@ class DashboardHome extends StatelessWidget {
             const SizedBox(height: 40),
             _buildSectionHeader('Key Performance Indicators', Icons.analytics_rounded),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                _buildCountCard(
-                  'Pending Ads',
-                  firebaseService.watchCount('products',
-                      where: firebaseService.pendingProductsQuery),
-                  Icons.pending_actions,
-                  AppColors.warning,
-                  onTap: () => onNavigateToProducts(status: ProductStatus.pending),
-                ),
-                const SizedBox(width: 20),
-                _buildCountCard(
-                  'Total Users',
-                  firebaseService.watchCount('users'),
-                  Icons.people,
-                  AppColors.primary,
-                  onTap: () => onNavigateToUsers(),
-                ),
-                const SizedBox(width: 20),
-                _buildCountCard(
-                  'Verified Sellers',
-                  firebaseService.watchCount('users',
-                      where: firebaseService.verifiedSellersQuery),
-                  Icons.verified_user,
-                  AppColors.success,
-                  onTap: () => onNavigateToUsers(tier: SellerTier.verified),
-                ),
-                const SizedBox(width: 20),
-                _buildCountCard(
-                  'Premium Ads',
-                  firebaseService.watchCount('products',
-                      where: firebaseService.featuredProductsQuery),
-                  Icons.star,
-                  AppColors.accentGold,
-                  onTap: () => onNavigateToProducts(featured: true),
-                ),
-              ],
-            ),
+            _responsiveCards([
+              _DashboardCardData('Pending Ads', firebaseService.watchCount('products', where: firebaseService.pendingProductsQuery), Icons.pending_actions, AppColors.warning, onTap: () => onNavigateToProducts(status: ProductStatus.pending)),
+              _DashboardCardData('Total Users', firebaseService.watchCount('users'), Icons.people, AppColors.primary, onTap: () => onNavigateToUsers()),
+              _DashboardCardData('Verified Sellers', firebaseService.watchCount('users', where: firebaseService.verifiedSellersQuery), Icons.verified_user, AppColors.success, onTap: () => onNavigateToUsers(tier: SellerTier.verified)),
+              _DashboardCardData('Premium Ads', firebaseService.watchCount('products', where: firebaseService.featuredProductsQuery), Icons.star, AppColors.accentGold, onTap: () => onNavigateToProducts(featured: true)),
+            ]),
             const SizedBox(height: 40),
             _buildSectionHeader('Content & Logs', Icons.data_usage_rounded),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                _buildCountCard(
-                  'Categories',
-                  firebaseService.watchCount('categories'),
-                  Icons.category,
-                  AppColors.primary,
-                  onTap: () => onCardTap(6),
-                ),
-                const SizedBox(width: 20),
-                _buildCountCard(
-                  'Active Banners',
-                  firebaseService.watchCount('banners',
-                      where: firebaseService.activeBannersQuery),
-                  Icons.image,
-                  AppColors.accentGold,
-                  onTap: () => onCardTap(6),
-                ),
-                const SizedBox(width: 20),
-                _buildCountCard(
-                  'Active Reports',
-                  firebaseService.watchCount('reports',
-                      where: firebaseService.pendingReportsQuery),
-                  Icons.report_problem,
-                  AppColors.error,
-                  onTap: () => onCardTap(4),
-                ),
-                const SizedBox(width: 20),
-                _buildCountCard(
-                  'COD Orders',
-                  firebaseService.watchCount('cod_orders'),
-                  Icons.receipt_long,
-                  AppColors.success,
-                  onTap: () => onCardTap(2),
-                ),
-              ],
-            ),
+            _responsiveCards([
+              _DashboardCardData('Categories', firebaseService.watchCount('categories'), Icons.category, AppColors.primary, onTap: () => onCardTap(6)),
+              _DashboardCardData('Active Banners', firebaseService.watchCount('banners', where: firebaseService.activeBannersQuery), Icons.image, AppColors.accentGold, onTap: () => onCardTap(6)),
+              _DashboardCardData('Active Reports', firebaseService.watchCount('reports', where: firebaseService.pendingReportsQuery), Icons.report_problem, AppColors.error, onTap: () => onCardTap(4)),
+              _DashboardCardData('COD Orders', firebaseService.watchCount('cod_orders'), Icons.receipt_long, AppColors.success, onTap: () => onCardTap(2)),
+            ]),
             const SizedBox(height: 40),
             _buildSectionHeader('Recent System Logs', Icons.history_edu_rounded),
             const SizedBox(height: 16),
@@ -249,15 +186,32 @@ class DashboardHome extends StatelessWidget {
     );
   }
 
+  Widget _responsiveCards(List<_DashboardCardData> cards) {
+    return LayoutBuilder(builder: (context, c) {
+      final w = c.maxWidth;
+      final cols = w >= 1200 ? 4 : w >= 700 ? 2 : 1;
+      final gap = 20.0;
+      final cardW = (w - gap * (cols - 1)) / cols;
+      return Wrap(
+        spacing: gap,
+        runSpacing: gap,
+        children: cards.map((d) => SizedBox(
+          width: cardW,
+          child: _buildCountCard(d.title, d.stream, d.icon, d.color, onTap: d.onTap, expand: false),
+        )).toList(),
+      );
+    });
+  }
+
   Widget _buildCountCard(
     String title,
     Stream<int?> countStream,
     IconData icon,
     Color color, {
     required VoidCallback onTap,
+    bool expand = true,
   }) {
-    return Expanded(
-      child: StreamBuilder<int?>(
+    final card = StreamBuilder<int?>(
         stream: countStream,
         builder: (context, snapshot) {
           final count = snapshot.hasData ? snapshot.data!.toString() : '...';
@@ -307,7 +261,16 @@ class DashboardHome extends StatelessWidget {
             ),
           );
         },
-      ),
-    );
+      );
+    return expand ? Expanded(child: card) : card;
   }
+}
+
+class _DashboardCardData {
+  final String title;
+  final Stream<int?> stream;
+  final IconData icon;
+  final Color color;
+  final VoidCallback onTap;
+  const _DashboardCardData(this.title, this.stream, this.icon, this.color, {required this.onTap});
 }

@@ -47,114 +47,84 @@ class _ProductsScreenState extends State<ProductsScreen> {
     return Container(
       color: AppColors.background,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
+        padding: EdgeInsets.symmetric(horizontal: MediaQuery.of(context).size.width < 700 ? 16 : 32, vertical: 24),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Inventory Moderation',
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
+            LayoutBuilder(builder: (context, c) {
+              final narrow = c.maxWidth < 900;
+              final title = Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Inventory Moderation', style: GoogleFonts.playfairDisplay(fontSize: narrow ? 26 : 32, fontWeight: FontWeight.bold, color: AppColors.primary), overflow: TextOverflow.ellipsis),
+                  const SizedBox(height: 4),
+                  Text('Approve, feature, or manage marketplace listings', style: GoogleFonts.inter(fontSize: 14, color: AppColors.textSecondary)),
+                ],
+              );
+              final filters = Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<ProductStatus?>(
+                        value: _statusFilter,
+                        hint: Text('Status', style: GoogleFonts.inter(fontSize: 13)),
+                        items: [
+                          const DropdownMenuItem(value: null, child: Text('All Status')),
+                          ...ProductStatus.values.map((s) => DropdownMenuItem(value: s, child: Text(s.toString().split('.').last.toUpperCase()))),
+                        ],
+                        onChanged: (val) => setState(() => _statusFilter = val),
                       ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Approve, feature, or manage marketplace listings',
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-                const SizedBox(width: 16),
-                Flexible(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<ProductStatus?>(
-                            value: _statusFilter,
-                            hint: Text('Status', style: GoogleFonts.inter(fontSize: 13)),
-                            items: [
-                              const DropdownMenuItem(value: null, child: Text('All Status')),
-                              ...ProductStatus.values.map((s) => DropdownMenuItem(
-                                    value: s,
-                                    child: Text(s.toString().split('.').last.toUpperCase()),
-                                  )),
-                            ],
-                            onChanged: (val) => setState(() => _statusFilter = val),
-                          ),
-                        ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12), border: Border.all(color: AppColors.border)),
+                    child: DropdownButtonHideUnderline(
+                      child: DropdownButton<String?>(
+                        value: _platformFilter,
+                        hint: Text('Platform', style: GoogleFonts.inter(fontSize: 13)),
+                        items: const [
+                          DropdownMenuItem(value: null, child: Text('All Platforms')),
+                          DropdownMenuItem(value: 'web', child: Text('Web')),
+                          DropdownMenuItem(value: 'app', child: Text('Mobile App')),
+                          DropdownMenuItem(value: 'both', child: Text('Both')),
+                        ],
+                        onChanged: (val) => setState(() => _platformFilter = val),
                       ),
-                      const SizedBox(width: 16),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String?>(
-                            value: _platformFilter,
-                            hint: Text('Platform', style: GoogleFonts.inter(fontSize: 13)),
-                            items: const [
-                              DropdownMenuItem(value: null, child: Text('All Platforms')),
-                              DropdownMenuItem(value: 'web', child: Text('Web')),
-                              DropdownMenuItem(value: 'app', child: Text('Mobile App')),
-                              DropdownMenuItem(value: 'both', child: Text('Both')),
-                            ],
-                            onChanged: (val) => setState(() => _platformFilter = val),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      FilterChip(
-                        label: Text('Featured', style: GoogleFonts.inter(fontSize: 13)),
-                        selected: _featuredFilter ?? false,
-                        onSelected: (val) => setState(() => _featuredFilter = val ? true : null),
-                        backgroundColor: Colors.white,
-                        selectedColor: AppColors.accentGold.withValues(alpha: 0.2),
-                        checkmarkColor: AppColors.accentGold,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 40),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildSectionHeader(
-                      'Marketplace Listings', Icons.inventory_2_rounded),
-                ),
-                const SizedBox(width: 16),
-                _buildSearchField(),
-                const SizedBox(width: 12),
-                _buildSortDropdown(),
-              ],
-            ),
+                  FilterChip(
+                    label: Text('Featured', style: GoogleFonts.inter(fontSize: 13)),
+                    selected: _featuredFilter ?? false,
+                    onSelected: (val) => setState(() => _featuredFilter = val ? true : null),
+                    backgroundColor: Colors.white,
+                    selectedColor: AppColors.accentGold.withValues(alpha: 0.2),
+                    checkmarkColor: AppColors.accentGold,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                ],
+              );
+              if (narrow) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [title, const SizedBox(height: 16), filters]);
+              }
+              return Row(children: [Expanded(child: title), const SizedBox(width: 16), Flexible(child: Align(alignment: Alignment.centerRight, child: filters))]);
+            }),
+            const SizedBox(height: 24),
+            LayoutBuilder(builder: (context, c) {
+              final narrow = c.maxWidth < 800;
+              final header = _buildSectionHeader('Marketplace Listings', Icons.inventory_2_rounded);
+              final search = _buildSearchField();
+              final sort = _buildSortDropdown();
+              if (narrow) {
+                return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [header, const SizedBox(height: 12), search, const SizedBox(height: 12), sort]);
+              }
+              return Row(children: [Expanded(child: header), const SizedBox(width: 16), search, const SizedBox(width: 12), sort]);
+            }),
             const SizedBox(height: 16),
             Expanded(
               child: RepaintBoundary(
@@ -367,7 +337,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
         controller: _searchController,
         onChanged: (value) => setState(() => _searchQuery = value),
         decoration: InputDecoration(
-          hintText: 'Search title, seller, city…',
+          hintText: 'Search title, seller, city...',
           hintStyle: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
           prefixIcon: const Icon(Icons.search, size: 20),
           suffixIcon: _searchQuery.isNotEmpty

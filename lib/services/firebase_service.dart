@@ -67,6 +67,37 @@ class FirebaseService {
         .snapshots();
   }
 
+  // New-registration notifications for the admin inbox.
+  Stream<QuerySnapshot> getAdminNotifications({int limit = 50}) {
+    return _firestore
+        .collection('admin_notifications')
+        .orderBy('createdAt', descending: true)
+        .limit(limit)
+        .snapshots();
+  }
+
+  Future<void> markAdminNotificationRead(String id) async {
+    await _firestore.collection('admin_notifications').doc(id).update({
+      'isRead': true,
+      'readAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> markAllAdminNotificationsRead() async {
+    final snapshot = await _firestore
+        .collection('admin_notifications')
+        .where('isRead', isEqualTo: false)
+        .get();
+    final batch = _firestore.batch();
+    for (final doc in snapshot.docs) {
+      batch.update(doc.reference, {
+        'isRead': true,
+        'readAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await batch.commit();
+  }
+
   // Users
   Stream<List<UserModel>> getUsers() {
     return _shared('users', () => _firestore

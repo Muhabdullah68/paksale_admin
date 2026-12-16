@@ -1,7 +1,11 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:sidebarx/sidebarx.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:provider/provider.dart';
+import 'package:intl/intl.dart';
+import '../../services/firebase_service.dart';
 import '../../constants/app_colors.dart';
 import '../../widgets/app_logo_icon.dart';
 import '../../models/product_model.dart';
@@ -136,9 +140,53 @@ class _TopBar extends StatelessWidget {
             ),
           ),
           const Spacer(),
-          IconButton(
-            onPressed: () => controller.selectIndex(5),
-            icon: const Icon(Icons.notifications_outlined, color: AppColors.textSecondary),
+          StreamBuilder<QuerySnapshot>(
+            stream: Provider.of<FirebaseService>(context, listen: false)
+                .getAdminNotifications(),
+            builder: (context, snapshot) {
+              final docs = snapshot.data?.docs ?? [];
+              final unread = docs
+                  .where((d) => (d.data() as Map<String, dynamic>)['isRead'] != true)
+                  .length;
+              return Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  IconButton(
+                    tooltip: 'Notifications',
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (_) => _AdminNotificationsDialog(
+                          controller: controller,
+                        ),
+                      );
+                    },
+                    icon: const Icon(Icons.notifications_outlined,
+                        color: AppColors.textSecondary),
+                  ),
+                  if (unread > 0)
+                    Positioned(
+                      right: 6,
+                      top: 6,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                        decoration: const BoxDecoration(
+                          color: AppColors.error,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Text(
+                          unread > 99 ? '99+' : '$unread',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
           ),
           const SizedBox(width: 16),
           const VerticalDivider(indent: 20, endIndent: 20, color: AppColors.divider),
@@ -179,6 +227,114 @@ class _TopBar extends StatelessWidget {
       case 6: return 'System Settings';
       default: return 'PakSale Admin';
     }
+  }
+}
+
+class _AdminNotificationsDialog extends StatelessWidget {
+  final SidebarXController controller;
+  const _AdminNotificationsDialog({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    final service = Provider.of<FirebaseService>(context, listen: false);
+
+    return AlertDialog(
+      title: Row(
+        children: [
+          const Icon(Icons.notifications_active_outlined, color: AppColors.primary),
+          const SizedBox(width: 10),
+          const Expanded(child: Text('Admin Notifications')),
+          TextButton(
+            onPressed: () async {
+              await service.markAllAdminNotificationsRead();
+            },
+            child: const Text('Mark all read'),
+          ),
+        ],
+      ),
+      content: SizedBox(
+        width: MediaQuery.of(context).size.width < 600
+            ? double.maxFinite
+            : 520,
+        child: StreamBuilder<QuerySnapshot>(
+          stream: service.getAdminNotifications(),
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return const Text('Could not load notifications.');
+            }
+            if (!snapshot.hasData) {
+              return const SizedBox(
+                height: 160,
+                child: Center(child: CircularProgressIndicator()),
+              );
+            }
+            final docs = snapshot.data!.docs;
+            if (docs.isEmpty) {
+              return const SizedBox(
+                height: 120,
+                child: Center(child: Text('No new registrations yet.')),
+              );
+            }
+            return SizedBox(
+              height: 420,
+              child: ListView.separated(
+                itemCount: docs.length,
+                separatorBuilder: (_, index) => const Divider(height: 1),
+                itemBuilder: (context, i) {
+                  final doc = docs[i];
+                  final data = doc.data() as Map<String, dynamic>;
+                  final isRead = data['isRead'] == true;
+                  final createdAt = data['createdAt'] as Timestamp?;
+                  final when = createdAt != null
+                      ? DateFormat('dd MMM yyyy, HH:mm').format(createdAt.toDate())
+                      : '';
+                  return ListTile(
+                    dense: true,
+                    leading: CircleAvatar(
+                      backgroundColor: isRead
+                          ? AppColors.background
+                          : AppColors.accentGold.withValues(alpha: 0.25),
+                      child: Icon(
+                        isRead ? Icons.mark_email_read_outlined : Icons.person_add_alt_1,
+                        size: 18,
+                        color: isRead ? AppColors.textSecondary : AppColors.primary,
+                      ),
+                    ),
+                    title: Text(
+                      data['title']?.toString() ?? 'New Registration',
+                      style: TextStyle(
+                        fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
+                      ),
+                    ),
+                    subtitle: Text(
+                      '${data['body'] ?? ''}${when.isNotEmpty ? '\n$when' : ''}',
+                      maxLines: 3,
+                    ),
+                    trailing: Text(
+                      (data['platform']?.toString() ?? '').toUpperCase(),
+                      style: const TextStyle(fontSize: 10, color: AppColors.textSecondary),
+                    ),
+                    onTap: () async {
+                      if (!isRead) {
+                        await service.markAdminNotificationRead(doc.id);
+                      }
+                      if (context.mounted) Navigator.pop(context);
+                      controller.selectIndex(3); // Members
+                    },
+                  );
+                },
+              ),
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Close'),
+        ),
+      ],
+    );
   }
 }
 
