@@ -31,10 +31,7 @@ class FilterBar extends StatelessWidget {
             spacing: 10,
             children: [
               ?search,
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(spacing: 8, children: children),
-              ),
+              Wrap(spacing: 8, runSpacing: 8, children: children),
             ],
           );
         }
