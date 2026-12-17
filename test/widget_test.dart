@@ -1,20 +1,40 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-import 'package:market_place_admin/main.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:market_place_admin/views/products/product_details_screen.dart';
 
 void main() {
-  testWidgets('Dashboard smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const PakSaleAdminApp());
-
-    // Verify that the Dashboard is shown.
-    expect(find.text('PakSale'), findsOneWidget);
+  setUp(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
   });
+
+  testWidgets(
+    'ProductImageGallery shows selected image and switches thumbnails',
+    (WidgetTester tester) async {
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Scaffold(
+            body: SizedBox(
+              width: 900,
+              child: ProductImageGallery(
+                images: [
+                  'https://example.com/1.jpg',
+                  'https://example.com/2.jpg',
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.text('1/2'), findsOneWidget);
+      expect(find.bySemanticsLabel('Preview image 2'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Preview image 2'));
+      await tester.pump();
+
+      expect(find.text('2/2'), findsOneWidget);
+    },
+  );
 }
