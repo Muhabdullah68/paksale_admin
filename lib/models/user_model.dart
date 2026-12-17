@@ -32,13 +32,24 @@ class UserModel {
     required this.createdAt,
   });
 
+  /// First non-empty value among [keys].
+  static String? _text(Map<String, dynamic> map, List<String> keys) {
+    for (final key in keys) {
+      final value = map[key]?.toString().trim() ?? '';
+      if (value.isNotEmpty) return value;
+    }
+    return null;
+  }
+
   factory UserModel.fromMap(Map<String, dynamic> map, String id) {
     return UserModel(
       uid: id,
       email: map['email'],
-      fullName: map['fullName'] ?? '',
-      phoneNumber: map['phoneNumber'] ?? '',
-      profileImage: map['profileImage'],
+      // The website and app save name / phone / photoUrl; members added from
+      // this panel used fullName / phoneNumber / profileImage.
+      fullName: _text(map, ['name', 'fullName']) ?? '',
+      phoneNumber: _text(map, ['phone', 'phoneNumber']) ?? '',
+      profileImage: _text(map, ['photoUrl', 'avatarUrl', 'profileImage']),
       nicNumber: map['nicNumber'],
       sellerTier: SellerTier.values.firstWhere(
         (e) => e.toString().split('.').last == (map['sellerTier'] ?? 'free'),
@@ -55,7 +66,9 @@ class UserModel {
   Map<String, dynamic> toMap() {
     return {
       'email': email,
+      'name': fullName,
       'fullName': fullName,
+      'phone': phoneNumber,
       'phoneNumber': phoneNumber,
       'profileImage': profileImage,
       'nicNumber': nicNumber,

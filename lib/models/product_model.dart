@@ -8,6 +8,7 @@ class ProductModel {
   final String title;
   final String description;
   final double price;
+  final String currency;
   final List<String> images;
   final String category;
   final String? subCategory;
@@ -31,6 +32,7 @@ class ProductModel {
     required this.title,
     required this.description,
     required this.price,
+    this.currency = 'Rs.',
     required this.images, // Note: Limit to 2 photos for cost control
     required this.category,
     this.subCategory,
@@ -49,6 +51,8 @@ class ProductModel {
     required this.createdAt,
   });
 
+  String get priceLabel => '$currency ${price.toStringAsFixed(0)}';
+
   factory ProductModel.fromMap(Map<String, dynamic> map, String id) {
     final rawImages = (map['imageUrls'] ?? map['images'] ?? []) as List;
     return ProductModel(
@@ -57,6 +61,7 @@ class ProductModel {
       title: map['title'] ?? '',
       description: map['description'] ?? '',
       price: (map['price'] ?? 0.0).toDouble(),
+      currency: map['currency'] ?? 'Rs.',
       images: rawImages.map((e) => e.toString()).where((e) => e.isNotEmpty).toList(),
       category: map['category'] ?? '',
       subCategory: map['subCategory'],
@@ -85,6 +90,7 @@ class ProductModel {
       'title': title,
       'description': description,
       'price': price,
+      'currency': currency,
       'images': images,
       'imageUrls': images,
       'category': category,

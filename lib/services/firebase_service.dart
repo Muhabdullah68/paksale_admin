@@ -45,8 +45,17 @@ class FirebaseService {
   Query<Map<String, dynamic>> get activeBannersQuery =>
       _firestore.collection('banners').where('isActive', isEqualTo: true);
 
-  Query<Map<String, dynamic>> get pendingReportsQuery =>
-      _firestore.collection('reports').where('status', isEqualTo: 'pending');
+  /// Open reports. Reports sent by the app may have no status at all, so count
+  /// everything that is not resolved instead of only `pending`.
+  Stream<int?> watchOpenReports() {
+    return _shared<int?>('count:open_reports', () {
+      final reports = _firestore.collection('reports');
+      return Stream<int?>.fromFuture(Future.wait([
+        reports.count().get(),
+        reports.where('status', isEqualTo: 'resolved').count().get(),
+      ]).then((r) => (r[0].count ?? 0) - (r[1].count ?? 0)));
+    });
+  }
 
   // System Logs
   Future<void> _logAction(String action, String details) async {

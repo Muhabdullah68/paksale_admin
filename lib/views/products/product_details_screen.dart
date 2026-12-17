@@ -94,7 +94,7 @@ class ProductDetailsScreen extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'QAR ${product.price.toStringAsFixed(0)}',
+              product.priceLabel,
               style: GoogleFonts.inter(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,

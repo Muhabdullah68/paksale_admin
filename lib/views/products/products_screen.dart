@@ -192,7 +192,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         columns: [
                           DataColumn2(label: Text('Image'), size: ColumnSize.S),
                           DataColumn2(label: Text('Title'), size: ColumnSize.L),
-                          DataColumn(label: Text('Price (QAR)')),
+                          DataColumn(label: Text('Price')),
                           DataColumn(label: Text('Location')),
                           DataColumn(label: Text('Posted')),
                           DataColumn(label: Text('Platform')),
@@ -248,7 +248,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                               ),
                             ),
                             DataCell(Text(product.title, style: GoogleFonts.inter(fontWeight: FontWeight.w500))),
-                            DataCell(Text(product.price.toStringAsFixed(0), style: GoogleFonts.inter(fontWeight: FontWeight.bold))),
+                            DataCell(Text(product.priceLabel, style: GoogleFonts.inter(fontWeight: FontWeight.bold))),
                             DataCell(Text('${product.city}, ${product.village}', style: GoogleFonts.inter(fontSize: 12))),
                             DataCell(Text(
                               DateFormat('dd MMM yyyy, hh:mm a').format(product.createdAt),
