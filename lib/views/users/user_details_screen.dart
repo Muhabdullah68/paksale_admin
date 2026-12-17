@@ -31,8 +31,8 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
-          'User Details',
-          style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold),
+          'Member details',
+          style: GoogleFonts.inter(fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
         elevation: 0,
@@ -73,7 +73,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                           Text(
                             user.fullName.isEmpty ? 'No name' : user.fullName,
                             textAlign: TextAlign.center,
-                            style: GoogleFonts.playfairDisplay(
+                            style: GoogleFonts.inter(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
                               color: AppColors.primary,
@@ -156,7 +156,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                             children: [
                               Text(
                                 'Verification Control',
-                                style: GoogleFonts.playfairDisplay(
+                                style: GoogleFonts.inter(
                                   fontSize: 20,
                                   fontWeight: FontWeight.bold,
                                   color: AppColors.primary,

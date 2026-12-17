@@ -1,6 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
-import '../constants/app_colors.dart';
 
 /// Below this width screens use their phone layout.
 const double phoneBreakpoint = 700;
@@ -8,69 +6,47 @@ const double phoneBreakpoint = 700;
 bool isPhone(BuildContext context) =>
     MediaQuery.sizeOf(context).width < phoneBreakpoint;
 
-EdgeInsets pagePadding(BuildContext context) => EdgeInsets.symmetric(
-      horizontal: isPhone(context) ? 16 : 32,
-      vertical: 24,
-    );
+EdgeInsets pagePadding(BuildContext context) => isPhone(context)
+    ? const EdgeInsets.fromLTRB(14, 14, 14, 20)
+    : const EdgeInsets.fromLTRB(28, 24, 28, 28);
 
-/// Title and subtitle with [actions] on the right, or below them when there is
-/// not enough room side by side.
-class PageHeader extends StatelessWidget {
-  final String title;
-  final String subtitle;
-  final List<Widget> actions;
+/// Filters and buttons above a list, with an optional [search] box.
+///
+/// Wide screens show everything on one line. On phones the search box gets a
+/// line of its own and the filters scroll sideways below it, which leaves the
+/// rest of the screen to the list.
+class FilterBar extends StatelessWidget {
+  final Widget? search;
+  final List<Widget> children;
 
-  const PageHeader({
-    super.key,
-    required this.title,
-    required this.subtitle,
-    this.actions = const [],
-  });
+  const FilterBar({super.key, this.search, required this.children});
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
-        final narrow = constraints.maxWidth < 900;
-        final heading = Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              title,
-              style: GoogleFonts.playfairDisplay(
-                fontSize: narrow ? 26 : 32,
-                fontWeight: FontWeight.bold,
-                color: AppColors.primary,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              subtitle,
-              style: GoogleFonts.inter(
-                fontSize: 14,
-                color: AppColors.textSecondary,
-              ),
-            ),
-          ],
-        );
-        final buttons = Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: actions,
-        );
-        if (actions.isEmpty) return heading;
-        if (narrow) {
+        if (constraints.maxWidth < 860) {
           return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [heading, const SizedBox(height: 16), buttons],
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 10,
+            children: [
+              ?search,
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(spacing: 8, children: children),
+              ),
+            ],
           );
         }
         return Row(
+          spacing: 10,
           children: [
-            Expanded(child: heading),
-            const SizedBox(width: 16),
-            buttons,
+            if (search != null)
+              SizedBox(width: 320, child: search)
+            else
+              const Spacer(),
+            if (search != null) const Spacer(),
+            ...children,
           ],
         );
       },

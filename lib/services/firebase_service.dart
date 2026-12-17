@@ -2,23 +2,24 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/user_model.dart';
 import '../models/product_model.dart';
+import '../utils/replay_stream.dart';
 
 class FirebaseService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  // Cache of long-lived broadcast streams so multiple widgets (and repeated
-  // rebuilds) share ONE Firestore subscription per query instead of opening
-  // duplicates. Snapshot streams re-emit current data on every listen, so late
-  // subscribers always receive a complete initial batch.
-  final Map<String, Stream<dynamic>> _sharedStreams = {};
+  /// Most members / ads and most orders loaded into a list.
+  static const int listLimit = 500;
+  static const int orderLimit = 300;
 
-  Stream<T> _shared<T>(String key, Stream<T> Function() build) {
-    if (!_sharedStreams.containsKey(key)) {
-      _sharedStreams[key] = build();
-    }
-    return _sharedStreams[key]! as Stream<T>;
-  }
+  // Multiple widgets (and repeated rebuilds) share ONE Firestore subscription
+  // per query; whoever joins late gets the current data at once.
+  final Map<String, ReplayStream<dynamic>> _sharedStreams = {};
+
+  Stream<T> _shared<T>(String key, Stream<T> Function() build) =>
+      (_sharedStreams.putIfAbsent(key, () => ReplayStream<T>(build))
+              as ReplayStream<T>)
+          .stream;
 
   /// Server-side document count (aggregate query) — avoids downloading whole
   /// collections just to show a number on the dashboard. Fetched once per
@@ -69,20 +70,20 @@ class FirebaseService {
   }
 
   Stream<QuerySnapshot> getSystemLogs() {
-    return _firestore
+    return _shared('system_logs', () => _firestore
         .collection('system_logs')
         .orderBy('timestamp', descending: true)
         .limit(100)
-        .snapshots();
+        .snapshots());
   }
 
   // New-registration notifications for the admin inbox.
   Stream<QuerySnapshot> getAdminNotifications({int limit = 50}) {
-    return _firestore
+    return _shared('admin_notifications:$limit', () => _firestore
         .collection('admin_notifications')
         .orderBy('createdAt', descending: true)
         .limit(limit)
-        .snapshots();
+        .snapshots());
   }
 
   Future<void> markAdminNotificationRead(String id) async {
@@ -111,7 +112,7 @@ class FirebaseService {
   Stream<List<UserModel>> getUsers() {
     return _shared('users', () => _firestore
         .collection('users')
-        .limit(500)
+        .limit(listLimit)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs
@@ -147,7 +148,7 @@ class FirebaseService {
     return _shared('all_products', () => _firestore
         .collection('products')
         .orderBy('createdAt', descending: true)
-        .limit(500)
+        .limit(listLimit)
         .snapshots()
         .map((snapshot) {
       return snapshot.docs
@@ -566,7 +567,7 @@ class FirebaseService {
     return _shared('orders', () => _firestore
         .collection('cod_orders')
         .orderBy('createdAt', descending: true)
-        .limit(300)
+        .limit(orderLimit)
         .snapshots());
   }
 

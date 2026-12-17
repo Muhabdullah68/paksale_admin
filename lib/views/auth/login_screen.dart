@@ -59,11 +59,10 @@ class _LoginScreenState extends State<LoginScreen> {
               flex: 3,
               child: Container(
                 decoration: const BoxDecoration(
-                  color: AppColors.primary,
-                  image: DecorationImage(
-                    image: NetworkImage('https://images.unsplash.com/photo-1541746972996-4e0b0f43e02a?q=80&w=2070&auto=format&fit=crop'),
-                    fit: BoxFit.cover,
-                    opacity: 0.3,
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [AppColors.primary, AppColors.sidebarBackground],
                   ),
                 ),
                 child: Padding(
@@ -72,11 +71,14 @@ class _LoginScreenState extends State<LoginScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const AppLogoIcon(size: 80, color: AppColors.accentGold),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: const AppLogoIcon(size: 80),
+                      ),
                       const SizedBox(height: 24),
                       Text(
                         'PakSale\nAdmin Portal',
-                        style: GoogleFonts.playfairDisplay(
+                        style: GoogleFonts.inter(
                           fontSize: 48,
                           fontWeight: FontWeight.bold,
                           color: Colors.white,
@@ -111,7 +113,7 @@ class _LoginScreenState extends State<LoginScreen> {
               color: Colors.white,
               child: Center(
                 child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(48.0),
+                  padding: EdgeInsets.all(isDesktop ? 48 : 24),
                   child: Container(
                     constraints: const BoxConstraints(maxWidth: 400),
                     child: Form(
@@ -121,12 +123,15 @@ class _LoginScreenState extends State<LoginScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           if (!isDesktop) ...[
-                            const AppLogoIcon(size: 48, color: AppColors.primary),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(14),
+                              child: const AppLogoIcon(size: 60),
+                            ),
                             const SizedBox(height: 16),
                           ],
                           Text(
                             'Sign In',
-                            style: GoogleFonts.playfairDisplay(
+                            style: GoogleFonts.inter(
                               fontSize: 32,
                               fontWeight: FontWeight.bold,
                               color: AppColors.textPrimary,
@@ -153,7 +158,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           TextFormField(
                             controller: _emailController,
                             decoration: const InputDecoration(
-                              hintText: 'admin@paksale.com',
+                              hintText: 'name@example.com',
                               prefixIcon: Icon(Icons.email_outlined, size: 20),
                             ),
                             validator: (value) {

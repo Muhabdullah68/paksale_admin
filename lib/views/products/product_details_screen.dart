@@ -23,8 +23,8 @@ class ProductDetailsScreen extends StatelessWidget {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(
-          'Product Details',
-          style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold),
+          'Ad details',
+          style: GoogleFonts.inter(fontWeight: FontWeight.bold),
         ),
         backgroundColor: Colors.white,
         elevation: 0,
@@ -86,10 +86,10 @@ class ProductDetailsScreen extends StatelessWidget {
             const SizedBox(height: 24),
             Text(
               product.title,
-              style: GoogleFonts.playfairDisplay(
-                fontSize: 32,
+              style: GoogleFonts.inter(
+                fontSize: 22,
                 fontWeight: FontWeight.bold,
-                color: AppColors.primary,
+                color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 12),
@@ -98,10 +98,10 @@ class ProductDetailsScreen extends StatelessWidget {
               style: GoogleFonts.inter(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
-                color: AppColors.accentGold,
+                color: AppColors.primary,
               ),
             ),
-            const SizedBox(height: 32),
+            const SizedBox(height: 24),
             _buildInfoSection('Description', product.description),
             const SizedBox(height: 24),
             LayoutBuilder(
@@ -331,7 +331,7 @@ class ProductDetailsScreen extends StatelessWidget {
       builder: (context) => AlertDialog(
         title: Text(
           'Mark Product as Sold',
-          style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold),
+          style: GoogleFonts.inter(fontWeight: FontWeight.bold),
         ),
         content: Form(
           key: formKey,
@@ -429,7 +429,7 @@ class ProductDetailsScreen extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           value,
-          style: GoogleFonts.inter(fontSize: 16, color: AppColors.primary),
+          style: GoogleFonts.inter(fontSize: 15, height: 1.45, color: AppColors.textPrimary),
         ),
       ],
     );
@@ -459,7 +459,7 @@ class ProductDetailsScreen extends StatelessWidget {
       child: Text(
         status.toString().split('.').last.toUpperCase(),
         style: GoogleFonts.inter(
-          color: color,
+          color: Color.lerp(color, Colors.black, 0.45),
           fontSize: 12,
           fontWeight: FontWeight.bold,
         ),

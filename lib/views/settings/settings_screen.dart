@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/firebase_service.dart';
 import '../../constants/app_colors.dart';
+import '../../widgets/admin_ui.dart';
 import '../../widgets/page_header.dart';
 import '../../utils/theme_provider.dart';
 
@@ -83,33 +83,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // --- Premium Header ---
-            PageHeader(
-              title: 'System Configuration',
-              subtitle: 'Manage your platform settings and administrative controls',
-              actions: [
-                _buildLogoutButton(context),
-              ],
-            ),
-            const SizedBox(height: 40),
-
             // --- Admin Management Section ---
             _buildSectionHeader('Administrative Control', Icons.security),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             _buildAdminManagementCard(context, firebaseService),
 
-            const SizedBox(height: 40),
+            const SizedBox(height: 28),
 
             // --- General System Settings ---
             _buildSectionHeader('General System Settings', Icons.settings_applications_rounded),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             _buildGeneralSettingsCard(context, firebaseService),
 
-            const SizedBox(height: 40),
+            const SizedBox(height: 28),
 
             // --- Content Management Grid ---
             _buildSectionHeader('Marketplace Experience', Icons.auto_awesome),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             _buildCardGrid(
               [
                 _buildFancyActionCard(
@@ -147,11 +137,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
 
-            const SizedBox(height: 40),
+            const SizedBox(height: 28),
 
             // --- CMS Section ---
             _buildSectionHeader('Legal & Compliance', Icons.gavel_rounded),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             _buildCardGrid(
               [
                 _buildFancyActionCard(
@@ -181,11 +171,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ],
             ),
 
-            const SizedBox(height: 40),
+            const SizedBox(height: 28),
 
             // --- Maintenance Section ---
             _buildSectionHeader('System Maintenance', Icons.settings_suggest_rounded),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             _buildCardGrid(
               [
                 _buildFancyActionCard(
@@ -219,27 +209,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Widget _buildSectionHeader(String title, IconData icon) {
     return Row(
+      spacing: 10,
       children: [
-        Container(
-          width: 4,
-          height: 24,
-          decoration: BoxDecoration(
-            color: AppColors.accentGold,
-            borderRadius: BorderRadius.circular(2),
+        Icon(icon, size: 20, color: AppColors.primary),
+        Expanded(
+          child: Text(
+            title,
+            style: GoogleFonts.inter(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+            ),
           ),
         ),
-        const SizedBox(width: 12),
-        Icon(icon, size: 20, color: AppColors.primary),
-        const SizedBox(width: 8),
-        Expanded(child: Text(
-          title.toUpperCase(),
-          style: GoogleFonts.inter(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.2,
-            color: AppColors.primary,
-          ),
-        )),
       ],
     );
   }
@@ -255,67 +237,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
           physics: const NeverScrollableScrollPhysics(),
           gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
             crossAxisCount: columns,
-            crossAxisSpacing: 20,
-            mainAxisSpacing: 20,
-            mainAxisExtent: 250,
+            crossAxisSpacing: 12,
+            mainAxisSpacing: 12,
+            mainAxisExtent: 88,
           ),
           children: cards,
         );
       },
-    );
-  }
-
-  Widget _buildLogoutButton(BuildContext context) {
-    return InkWell(
-      onTap: () => _showLogoutDialog(context),
-      borderRadius: BorderRadius.circular(12),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        decoration: BoxDecoration(
-          color: AppColors.error.withValues(alpha: 0.1),
-          border: Border.all(color: AppColors.error.withValues(alpha: 0.3)),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.power_settings_new_rounded, color: AppColors.error, size: 18),
-            const SizedBox(width: 8),
-            Text(
-              'Sign Out',
-              style: GoogleFonts.inter(
-                fontWeight: FontWeight.w600,
-                color: AppColors.error,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showLogoutDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('End Session?', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold)),
-        content: const Text('Are you sure you want to log out of the admin panel?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              FirebaseAuth.instance.signOut();
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.error,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-            ),
-            child: const Text('Logout'),
-          ),
-        ],
-      ),
     );
   }
 
@@ -355,7 +283,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       children: [
                         Text(
                           'Team Access Control',
-                          style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 18),
+                          style: GoogleFonts.inter(fontWeight: FontWeight.w700, fontSize: 16, color: AppColors.textPrimary),
                         ),
                         Text(
                           'Manage roles and platform permissions',
@@ -543,7 +471,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14.5, color: AppColors.textPrimary)),
               Text(subtitle, style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 13)),
             ],
           ),
@@ -571,7 +499,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16)),
+              Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14.5, color: AppColors.textPrimary)),
               Text(subtitle, style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 13)),
             ],
           ),
@@ -627,90 +555,53 @@ class _SettingsScreenState extends State<SettingsScreen> {
     Color color,
     VoidCallback onTap,
   ) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(24),
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Colors.white,
-            color.withValues(alpha: 0.02),
-          ],
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: color.withValues(alpha: 0.08),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
+    return AppCard(
+      onTap: onTap,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      child: Row(
+        spacing: 12,
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.09),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, color: AppColors.primary, size: 21),
           ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          hoverColor: color.withValues(alpha: 0.05),
-          child: Padding(
-            padding: const EdgeInsets.all(24),
+          Expanded(
             child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [color, color.withValues(alpha: 0.8)],
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.3),
-                        blurRadius: 12,
-                        offset: const Offset(0, 6),
-                      ),
-                    ],
-                  ),
-                  child: Icon(icon, color: Colors.white, size: 28),
-                ),
-                const Spacer(),
                 Text(
                   title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
-                    fontWeight: FontWeight.w800,
-                    fontSize: 18,
-                    color: AppColors.primary,
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
                   ),
                 ),
-                const SizedBox(height: 8),
                 Text(
                   description,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
-                    fontSize: 13,
+                    fontSize: 12.5,
                     color: AppColors.textSecondary,
-                    height: 1.5,
                   ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Text(
-                      'Manage Now',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                        color: color,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(Icons.arrow_forward_rounded, size: 14, color: color),
-                  ],
                 ),
               ],
             ),
           ),
-        ),
+          const Icon(
+            Icons.chevron_right_rounded,
+            color: AppColors.textSecondary,
+          ),
+        ],
       ),
     );
   }
@@ -718,15 +609,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
   void _showSystemLogs(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => Dialog(
-        child: Container(
-          width: 800,
-          height: 600,
-          padding: const EdgeInsets.all(16),
-          child: Column(
+      builder: (context) => AdminDialog(
+        title: 'Audit logs',
+        subtitle: 'The latest 100 admin actions',
+        child: Column(
             children: [
-              const Text('System Logs', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-              const SizedBox(height: 16),
               Expanded(
                 child: StreamBuilder<QuerySnapshot>(
                   stream: Provider.of<FirebaseService>(context, listen: false).getSystemLogs(),
@@ -750,12 +637,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   },
                 ),
               ),
-              const SizedBox(height: 8),
-              TextButton(onPressed: () => Navigator.pop(context), child: const Text('Close')),
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -763,32 +647,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final controller = TextEditingController();
     showDialog(
       context: context,
-      builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Container(
-          width: 900,
-          height: 800,
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (context) => AdminDialog(
+        title: title,
+        subtitle: 'What users see in the app and on the website',
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: GoogleFonts.playfairDisplay(fontSize: 28, fontWeight: FontWeight.bold)),
-                      Text(
-                        'Update the content displayed to users in the mobile app',
-                        style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
-                      ),
-                    ],
-                  ),
-                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-                ],
-              ),
-              const SizedBox(height: 32),
               Expanded(
                 child: Container(
                   decoration: BoxDecoration(
@@ -816,7 +680,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         style: GoogleFonts.inter(height: 1.6, fontSize: 14),
                         decoration: InputDecoration(
                           hintText: 'Start writing your content here...',
-                          contentPadding: const EdgeInsets.all(24),
+                          contentPadding: const EdgeInsets.all(16),
                           border: InputBorder.none,
                           hintStyle: GoogleFonts.inter(color: Colors.grey[400]),
                         ),
@@ -825,15 +689,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ),
-              const SizedBox(height: 24),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
+              const SizedBox(height: 14),
+              Wrap(
+                alignment: WrapAlignment.end,
+                spacing: 12,
+                runSpacing: 8,
                 children: [
                   TextButton(
                     onPressed: () => Navigator.pop(context),
                     child: Text('Discard Changes', style: GoogleFonts.inter(color: AppColors.textSecondary)),
                   ),
-                  const SizedBox(width: 16),
                   ElevatedButton.icon(
                     onPressed: () async {
                       final messenger = ScaffoldMessenger.of(context);
@@ -853,7 +718,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     label: const Text('Publish Changes'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.primary,
-                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 18),
+                      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
@@ -862,7 +727,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -873,6 +737,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
+        scrollable: true,
+        insetPadding: const EdgeInsets.all(16),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
         title: Row(
           children: [
@@ -885,7 +751,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               child: const Icon(Icons.send_time_extension_rounded, color: AppColors.success, size: 20),
             ),
             const SizedBox(width: 12),
-            Text('Broadcast Message', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold)),
+            Expanded(child: Text('Broadcast Message', style: GoogleFonts.inter(fontSize: 18, fontWeight: FontWeight.w700))),
           ],
         ),
         content: StatefulBuilder(
@@ -921,15 +787,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const SizedBox(height: 16),
             Text('Show on', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            SegmentedButton<String>(
-              segments: const [
-                ButtonSegment(value: 'web', label: Text('Website'), icon: Icon(Icons.language)),
-                ButtonSegment(value: 'app', label: Text('Mobile App'), icon: Icon(Icons.smartphone)),
-                ButtonSegment(value: 'both', label: Text('Both'), icon: Icon(Icons.done_all)),
-              ],
-              selected: {broadcastPlatform},
-              onSelectionChanged: (selection) =>
-                  setDialogState(() => broadcastPlatform = selection.first),
+            ChoicePills<String>(
+              value: broadcastPlatform,
+              options: const {'web': 'Website', 'app': 'App', 'both': 'Both'},
+              onChanged: (v) => setDialogState(() => broadcastPlatform = v),
             ),
           ],
         ),
@@ -976,35 +837,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final cityCtrl = TextEditingController();
     showDialog(
       context: context,
-      builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Container(
-          width: 700,
-          height: 600,
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (ctx) => AdminDialog(
+        title: 'Safe meeting places',
+        subtitle: 'Public places where buyers and sellers can meet',
+        width: 700,
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              ResponsiveRow(
+                stack: isPhone(ctx),
+                spacing: 10,
+                flex: const [3, 3, 1],
                 children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Safe Meeting Locations', style: GoogleFonts.playfairDisplay(fontSize: 28, fontWeight: FontWeight.bold)),
-                      Text('Manage public places for safe user transactions', style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary)),
-                    ],
-                  ),
-                  IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close)),
-                ],
-              ),
-              const SizedBox(height: 24),
-              Row(
-                children: [
-                  Expanded(child: TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Location Name', hintText: 'e.g., Emporium Mall'))),
-                  const SizedBox(width: 12),
-                  Expanded(child: TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City', hintText: 'e.g., Lahore'))),
-                  const SizedBox(width: 12),
+                  TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Location Name', hintText: 'e.g., Emporium Mall')),
+                  TextField(controller: cityCtrl, decoration: const InputDecoration(labelText: 'City', hintText: 'e.g., Lahore')),
                   ElevatedButton(
                     onPressed: () async {
                       if (nameCtrl.text.trim().isEmpty || cityCtrl.text.trim().isEmpty) return;
@@ -1049,66 +895,34 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-      ),
     );
   }
 
   void _showCategoryManagement(BuildContext context) {
     showDialog(
       context: context,
-      builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Container(
-          width: 900,
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
+      builder: (context) => AdminDialog(
+        title: 'Categories',
+        subtitle: 'Categories and subcategories of the marketplace',
+        child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Global Categories',
-                        style: GoogleFonts.playfairDisplay(fontSize: 24, fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        'Define the taxonomy and organization of the marketplace',
-                        style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
-                      ),
-                    ],
-                  ),
-                  Row(
-                    children: [
-                      TextButton.icon(
-                        onPressed: () async {
-                          await Provider.of<FirebaseService>(context, listen: false).seedDefaultCategories();
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(content: Text('All categories seeded!')),
-                            );
-                          }
-                        },
-                        icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
-                        label: const Text('Seed Defaults'),
-                        style: TextButton.styleFrom(foregroundColor: AppColors.accentGold),
-                      ),
-                      IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-                    ],
-                  ),
-                ],
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton.icon(
+                  onPressed: () async {
+                    await Provider.of<FirebaseService>(context, listen: false).seedDefaultCategories();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Missing default categories added')),
+                      );
+                    }
+                  },
+                  icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                  label: const Text('Add missing defaults'),
+                ),
               ),
-              const SizedBox(height: 32),
-              Text(
-                'EXISTING CATEGORIES',
-                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2),
-              ),
-              const SizedBox(height: 16),
-              SizedBox(
-                height: 500,
+              Expanded(
                 child: StreamBuilder<QuerySnapshot>(
                   stream: Provider.of<FirebaseService>(context, listen: false).getCategories(),
                   builder: (context, snapshot) {
@@ -1121,7 +935,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         final data = doc.data() as Map<String, dynamic>;
                         final subCategories = data['subCategories'] as List<dynamic>? ?? [];
                         return Container(
-                          margin: const EdgeInsets.only(bottom: 16),
+                          margin: const EdgeInsets.only(bottom: 10),
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(16),
@@ -1142,10 +956,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                Text(
+                                Expanded(child: Text(
                                   data['name'] ?? '',
-                                  style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16),
-                                ),
+                                  style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14.5, color: AppColors.textPrimary),
+                                )),
                               ],
                             ),
                             subtitle: Text(
@@ -1178,7 +992,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             ],
           ),
         ),
-      ),
     );
   }
 
@@ -1188,38 +1001,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
     String bannerPlatform = 'both';
     showDialog(
       context: context,
-      builder: (context) => Dialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-        child: Container(
-          width: 700,
-          padding: const EdgeInsets.all(32),
+      builder: (context) => AdminDialog(
+        title: 'Banners',
+        subtitle: 'Pictures at the top of the home page',
+        width: 700,
+        child: SingleChildScrollView(
           child: StatefulBuilder(
             builder: (context, setDialogState) => Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Promotional Banners',
-                        style: GoogleFonts.playfairDisplay(fontSize: 24, fontWeight: FontWeight.bold),
-                      ),
-                      Text(
-                        'Manage featured visual content for the user app',
-                        style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
-                      ),
-                    ],
-                  ),
-                  IconButton(onPressed: () => Navigator.pop(context), icon: const Icon(Icons.close)),
-                ],
-              ),
-              const SizedBox(height: 32),
               Container(
-                padding: const EdgeInsets.all(20),
+                padding: const EdgeInsets.all(14),
                 decoration: BoxDecoration(
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(16),
@@ -1252,16 +1045,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     const SizedBox(height: 16),
                     Text('Show on', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
-                    SegmentedButton<String>(
-                      segments: const [
-                        ButtonSegment(value: 'web', label: Text('Website'), icon: Icon(Icons.language)),
-                        ButtonSegment(value: 'app', label: Text('Mobile App'), icon: Icon(Icons.smartphone)),
-                        ButtonSegment(value: 'both', label: Text('Both'), icon: Icon(Icons.done_all)),
-                      ],
-                      selected: {bannerPlatform},
-                      onSelectionChanged: (selection) =>
-                          setDialogState(() => bannerPlatform = selection.first),
-                    ),
+                    ChoicePills<String>(
+              value: bannerPlatform,
+              options: const {'web': 'Website', 'app': 'App', 'both': 'Both'},
+              onChanged: (v) => setDialogState(() => bannerPlatform = v),
+            ),
                     const SizedBox(height: 16),
                     SizedBox(
                       width: double.infinity,
@@ -1291,14 +1079,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 32),
+              const SizedBox(height: 20),
               Text(
-                'ACTIVE BANNERS',
-                style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2),
+                'Current banners',
+                style: GoogleFonts.inter(fontSize: 14.5, fontWeight: FontWeight.w600, color: AppColors.textPrimary),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 10),
               SizedBox(
-                height: 350,
+                height: 300,
                 child: StreamBuilder<QuerySnapshot>(
                   stream: Provider.of<FirebaseService>(context, listen: false).getBanners(),
                   builder: (context, snapshot) {
@@ -1326,8 +1114,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                               borderRadius: BorderRadius.circular(10),
                               child: CachedNetworkImage(
                                 imageUrl: data['imageUrl'] ?? '',
-                                width: 120,
-                                height: 60,
+                                width: isPhone(context) ? 64 : 120,
+                                height: isPhone(context) ? 44 : 60,
                                 fit: BoxFit.cover,
                                 placeholder: (context, url) => Container(
                                   color: Colors.grey[100],

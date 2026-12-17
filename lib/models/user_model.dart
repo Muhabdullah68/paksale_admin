@@ -16,6 +16,7 @@ class UserModel {
   // Signup origin: 'web' | 'app'. Legacy members without the field count as 'both'.
   final String platform;
   final DateTime createdAt;
+  final bool hasDate; // false when the record has no creation date
 
   UserModel({
     required this.uid,
@@ -30,6 +31,7 @@ class UserModel {
     required this.idVerificationStatus,
     this.platform = 'both',
     required this.createdAt,
+    this.hasDate = true,
   });
 
   /// First non-empty value among [keys].
@@ -60,6 +62,7 @@ class UserModel {
       idVerificationStatus: map['idVerificationStatus'] ?? 'pending',
       platform: map['platform'] ?? 'both',
       createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      hasDate: map['createdAt'] is Timestamp,
     );
   }
 

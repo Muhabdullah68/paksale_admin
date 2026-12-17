@@ -9,7 +9,7 @@ class AppLogoIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Image.asset(
-      'assets/icons/app_logo.png',
+      'assets/logo/logo_192.png',
       width: size,
       height: size,
       fit: BoxFit.contain,

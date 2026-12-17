@@ -30,7 +30,7 @@ void main() {
   test('a price is shown in the currency saved with the ad', () {
     expect(
       ProductModel.fromMap({'price': 4000, 'currency': 'Rs.'}, '1').priceLabel,
-      'Rs. 4000',
+      'Rs. 4,000',
     );
     expect(
       ProductModel.fromMap({'price': 50, 'currency': 'Q.R'}, '1').priceLabel,

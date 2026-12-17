@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:intl/intl.dart';
 
 enum ProductStatus { pending, approved, rejected }
 
@@ -25,6 +26,7 @@ class ProductModel {
   final String? buyerNic; // NIC of the buyer for transparency if > 20k
   final String platform; // 'web' | 'app' | 'both' — which audience sees this listing
   final DateTime createdAt;
+  final bool hasDate; // false when the record has no creation date
 
   ProductModel({
     required this.id,
@@ -49,9 +51,10 @@ class ProductModel {
     this.buyerNic,
     this.platform = 'both',
     required this.createdAt,
+    this.hasDate = true,
   });
 
-  String get priceLabel => '$currency ${price.toStringAsFixed(0)}';
+  String get priceLabel => '$currency ${NumberFormat('#,##0').format(price)}';
 
   factory ProductModel.fromMap(Map<String, dynamic> map, String id) {
     final rawImages = (map['imageUrls'] ?? map['images'] ?? []) as List;
@@ -81,6 +84,7 @@ class ProductModel {
       buyerNic: map['buyerNic'],
       platform: map['platform'] ?? 'both',
       createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      hasDate: map['createdAt'] is Timestamp,
     );
   }
 

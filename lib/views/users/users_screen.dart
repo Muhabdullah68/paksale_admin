@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../models/user_model.dart';
 import '../../services/firebase_service.dart';
 import '../../constants/app_colors.dart';
+import '../../widgets/admin_ui.dart';
 import '../../widgets/page_header.dart';
 import 'user_details_screen.dart';
 
@@ -18,261 +19,356 @@ class UsersScreen extends StatefulWidget {
 }
 
 class _UsersScreenState extends State<UsersScreen> {
-  SellerTier? _tierFilter;
+  late SellerTier? _tierFilter = widget.initialTier;
   String? _platformFilter; // null | 'web' | 'app' | 'both'
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
 
   @override
-  void initState() {
-    super.initState();
-    _tierFilter = widget.initialTier;
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final firebaseService = Provider.of<FirebaseService>(context, listen: false);
-
-    return Container(
-      color: AppColors.background,
-      child: Padding(
-        padding: pagePadding(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PageHeader(
-              title: 'Member Management',
-              subtitle: 'Manage platform access, verify identity, and moderate user accounts',
-              actions: [
-                      ElevatedButton.icon(
-                        onPressed: () => _showAddUserDialog(context, firebaseService),
-                        icon: const Icon(Icons.person_add_rounded, size: 18),
-                        label: const Text('ADD NEW MEMBER'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<String?>(
-                            value: _platformFilter,
-                            hint: Text('Platform', style: GoogleFonts.inter(fontSize: 13)),
-                            items: const [
-                              DropdownMenuItem(value: null, child: Text('All Platforms')),
-                              DropdownMenuItem(value: 'web', child: Text('Web')),
-                              DropdownMenuItem(value: 'app', child: Text('Mobile App')),
-                              DropdownMenuItem(value: 'both', child: Text('Both')),
-                            ],
-                            onChanged: (val) => setState(() => _platformFilter = val),
-                          ),
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: AppColors.border),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: DropdownButton<SellerTier?>(
-                            value: _tierFilter,
-                            dropdownColor: Colors.white,
-                            hint: Text('FILTER BY TIER', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
-                            items: [
-                              const DropdownMenuItem(value: null, child: Text('ALL TIERS')),
-                              ...SellerTier.values.map((t) => DropdownMenuItem(
-                                    value: t,
-                                    child: Text(t.toString().split('.').last.toUpperCase()),
-                                  )),
-                            ],
-                            onChanged: (val) => setState(() => _tierFilter = val),
-                          ),
-                        ),
-                      ),
-              ],
+    final service = Provider.of<FirebaseService>(context, listen: false);
+    return Padding(
+      padding: pagePadding(context),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 14,
+        children: [
+          FilterBar(
+            search: SearchBox(
+              controller: _searchController,
+              hint: 'Search name, email, phone…',
+              onChanged: (value) => setState(() => _searchQuery = value),
             ),
-            const SizedBox(height: 24),
-            _buildSectionHeader('Registered Members List', Icons.group_rounded),
-            const SizedBox(height: 16),
-            Expanded(
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(24),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.03),
-                      blurRadius: 20,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: StreamBuilder<List<UserModel>>(
-                  stream: firebaseService.getUsers(),
-                  builder: (context, snapshot) {
-                    if (snapshot.connectionState == ConnectionState.waiting) {
-                      return const Center(child: CircularProgressIndicator());
-                    }
-                    if (snapshot.hasError) {
-                      return Center(child: Text('Error: ${snapshot.error}'));
-                    }
-                    
-                    var users = snapshot.data ?? [];
-                    
-                    if (_tierFilter != null) {
-                      users = users.where((u) => u.sellerTier == _tierFilter).toList();
-                    }
-
-                    if (_platformFilter != null) {
-                      users = users.where((u) => u.platform == _platformFilter).toList();
-                    }
-                    
-                    return DataTable2(
-                      columnSpacing: 12,
-                      horizontalMargin: 24,
-                      minWidth: 1100,
-                      headingRowHeight: 60,
-                      dataRowHeight: 70,
-                      headingRowColor: WidgetStateProperty.all(AppColors.background.withValues(alpha: 0.5)),
-                      headingTextStyle: GoogleFonts.inter(fontWeight: FontWeight.w800, color: AppColors.primary, fontSize: 13),
-                      columns: const [
-                        DataColumn2(label: Text('MEMBER NAME'), size: ColumnSize.L),
-                        DataColumn2(label: Text('EMAIL ADDRESS'), size: ColumnSize.L),
-                        DataColumn(label: Text('TIER STATUS')),
-                        DataColumn(label: Text('VERIFICATION')),
-                        DataColumn(label: Text('BUSINESS')),
-                        DataColumn(label: Text('PLATFORM')),
-                        DataColumn(label: Text('ACTIONS')),
-                      ],
-                      rows: users.map((user) {
-                        return DataRow(
-                          onSelectChanged: (selected) {
-                            if (selected != null && selected) {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => UserDetailsScreen(user: user),
-                                ),
-                              );
-                            }
-                          },
-                          cells: [
-                          DataCell(
-                            Row(
-                              children: [
-                                CircleAvatar(
-                                  radius: 18,
-                                  backgroundColor: AppColors.primary.withValues(alpha: 0.1),
-                                  child: Text(
-                                    user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : '?',
-                                    style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
-                                  ),
-                                ),
-                                const SizedBox(width: 12),
-                                Expanded(
-                                  child: Text(
-                                    user.fullName.isEmpty ? 'No name' : user.fullName,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: GoogleFonts.inter(fontWeight: FontWeight.w600),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          DataCell(Text(user.email ?? 'N/A', style: GoogleFonts.inter(color: AppColors.textSecondary))),
-                          DataCell(_buildTierChip(user.sellerTier)),
-                          DataCell(_buildVerificationChip(user.idVerificationStatus)),
-                          DataCell(Icon(
-                            user.isBusinessSeller ? Icons.verified_rounded : Icons.person_outline_rounded,
-                            color: user.isBusinessSeller ? AppColors.success : Colors.grey[300],
-                            size: 20,
-                          )),
-                          DataCell(_buildPlatformChip(user.platform)),
-                          DataCell(Row(
-                            children: [
-                              IconButton(
-                                icon: const Icon(Icons.edit_note_rounded, color: AppColors.primary),
-                                onPressed: () {
-                                  Navigator.push(
-                                    context,
-                                    MaterialPageRoute(
-                                      builder: (context) => UserDetailsScreen(user: user),
-                                    ),
-                                  );
-                                },
-                                tooltip: 'User Details',
-                              ),
-                              IconButton(
-                                icon: Icon(
-                                  user.isAdminApproved ? Icons.person_off_rounded : Icons.check_circle_rounded,
-                                  color: user.isAdminApproved ? AppColors.error : AppColors.success,
-                                ),
-                                onPressed: () {
-                                  final action = user.isAdminApproved ? 'Suspend' : 'Activate';
-                                  _showActionDialog(
-                                    context, 
-                                    '$action User', 
-                                    'Are you sure you want to $action ${user.fullName}? This will ${action == 'Suspend' ? 'revoke' : 'restore'} their platform access.', 
-                                    () async {
-                                      await firebaseService.updateUserStatus(user.uid, {'isAdminApproved': !user.isAdminApproved});
-                                    }
-                                  );
-                                },
-                                tooltip: user.isAdminApproved ? 'Suspend User' : 'Activate User',
-                              ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_sweep_rounded, color: AppColors.error),
-                                onPressed: () {
-                                  _showDeleteUserDialog(context, firebaseService, user);
-                                },
-                                tooltip: 'Remove Member',
-                              ),
-                            ],
-                          )),
-                        ]);
-                      }).toList(),
-                    );
-                  },
+            children: [
+              PillDropdown<SellerTier?>(
+                value: _tierFilter,
+                options: const {
+                  null: 'All tiers',
+                  SellerTier.free: 'Free',
+                  SellerTier.verified: 'Verified',
+                  SellerTier.premium: 'Premium',
+                },
+                onChanged: (v) => setState(() => _tierFilter = v),
+              ),
+              PillDropdown<String?>(
+                value: _platformFilter,
+                options: platformOptions,
+                onChanged: (v) => setState(() => _platformFilter = v),
+              ),
+              ElevatedButton.icon(
+                onPressed: () => _showAddUserDialog(context, service),
+                icon: const Icon(Icons.person_add_rounded, size: 18),
+                label: const Text('Add member'),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(0, 42),
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
               ),
+            ],
+          ),
+          Expanded(
+            child: StreamBuilder<List<UserModel>>(
+              stream: service.getUsers(),
+              builder: (context, snapshot) {
+                if (snapshot.hasError) return const ListMessage.error();
+                if (!snapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final users = _filtered(snapshot.data!);
+                if (users.isEmpty) {
+                  return const ListMessage(
+                    icon: Icons.search_off_rounded,
+                    title: 'No members match',
+                    detail: 'Change the search or the filters above.',
+                  );
+                }
+                return LayoutBuilder(
+                  builder: (context, constraints) => constraints.maxWidth < 900
+                      ? ListView.separated(
+                          itemCount: users.length,
+                          separatorBuilder: (_, _) =>
+                              const SizedBox(height: 10),
+                          itemBuilder: (context, i) => _card(service, users[i]),
+                        )
+                      : AppCard(
+                          padding: EdgeInsets.zero,
+                          child: _table(service, users),
+                        ),
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 
-  Widget _buildSectionHeader(String title, IconData icon) {
-    return Row(
-      children: [
-        Container(
-          width: 4,
-          height: 24,
-          decoration: BoxDecoration(
-            color: AppColors.accentGold,
-            borderRadius: BorderRadius.circular(2),
+  List<UserModel> _filtered(List<UserModel> all) {
+    final query = _searchQuery.trim().toLowerCase();
+    return all
+        .where(
+          (u) =>
+              (query.isEmpty ||
+                  [
+                    u.fullName,
+                    u.email ?? '',
+                    u.phoneNumber,
+                  ].any((field) => field.toLowerCase().contains(query))) &&
+              (_tierFilter == null || u.sellerTier == _tierFilter) &&
+              (_platformFilter == null || u.platform == _platformFilter),
+        )
+        .toList();
+  }
+
+  // Pieces shared by the table and the phone cards.
+
+  void _openDetails(UserModel user) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => UserDetailsScreen(user: user)),
+    );
+  }
+
+  void _toggleAccess(FirebaseService service, UserModel user) {
+    final action = user.isAdminApproved ? 'Suspend' : 'Activate';
+    _showActionDialog(
+      context,
+      '$action member',
+      'Are you sure you want to ${action.toLowerCase()} ${user.fullName}? '
+          'This will ${user.isAdminApproved ? 'revoke' : 'restore'} their '
+          'platform access.',
+      () async {
+        await service.updateUserStatus(user.uid, {
+          'isAdminApproved': !user.isAdminApproved,
+        });
+      },
+    );
+  }
+
+  String _name(UserModel user) =>
+      user.fullName.isEmpty ? 'No name' : user.fullName;
+
+  Widget _avatar(UserModel user) => CircleAvatar(
+    radius: 20,
+    backgroundColor: AppColors.primary.withValues(alpha: 0.1),
+    child: Text(
+      user.fullName.isNotEmpty ? user.fullName[0].toUpperCase() : '?',
+      style: GoogleFonts.inter(
+        color: AppColors.primary,
+        fontWeight: FontWeight.w700,
+      ),
+    ),
+  );
+
+  Widget _tierPill(SellerTier tier) => switch (tier) {
+    SellerTier.premium => const StatusPill('Premium', AppColors.accentGold),
+    SellerTier.verified => const StatusPill('Verified', AppColors.success),
+    SellerTier.free => const StatusPill('Free', AppColors.textSecondary),
+  };
+
+  Widget _card(FirebaseService service, UserModel user) {
+    final muted = GoogleFonts.inter(
+      fontSize: 12.5,
+      color: AppColors.textSecondary,
+    );
+    return AppCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 4, 12),
+      onTap: () => _openDetails(user),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          _avatar(user),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 2,
+              children: [
+                Text(
+                  _name(user),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.inter(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                Text(
+                  (user.email ?? '').isEmpty ? 'No email' : user.email!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: muted,
+                ),
+                if (user.phoneNumber.isNotEmpty)
+                  Text(user.phoneNumber, style: muted),
+                Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: [
+                      _tierPill(user.sellerTier),
+                      StatusPill(
+                        'ID ${user.idVerificationStatus}',
+                        StatusPill.status(user.idVerificationStatus).color,
+                      ),
+                      StatusPill.platform(user.platform),
+                      if (user.isBusinessSeller)
+                        const StatusPill('Business', AppColors.primary),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-        ),
-        const SizedBox(width: 12),
-        Icon(icon, size: 20, color: AppColors.primary),
-        const SizedBox(width: 8),
-        Expanded(child: Text(
-          title.toUpperCase(),
-          style: GoogleFonts.inter(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.2,
-            color: AppColors.primary,
+          PopupMenuButton<String>(
+            tooltip: 'Actions',
+            icon: const Icon(
+              Icons.more_vert_rounded,
+              color: AppColors.textSecondary,
+            ),
+            onSelected: (value) => switch (value) {
+              'view' => _openDetails(user),
+              'access' => _toggleAccess(service, user),
+              _ => _showDeleteUserDialog(context, service, user),
+            },
+            itemBuilder: (context) => [
+              const PopupMenuItem(value: 'view', child: Text('View details')),
+              PopupMenuItem(
+                value: 'access',
+                child: Text(user.isAdminApproved ? 'Suspend' : 'Activate'),
+              ),
+              const PopupMenuItem(
+                value: 'remove',
+                child: Text('Remove', style: TextStyle(color: AppColors.error)),
+              ),
+            ],
           ),
-        )),
+        ],
+      ),
+    );
+  }
+
+  Widget _table(FirebaseService service, List<UserModel> users) {
+    final cell = GoogleFonts.inter(fontSize: 13, color: AppColors.textPrimary);
+    return DataTable2(
+      columnSpacing: 14,
+      horizontalMargin: 20,
+      minWidth: 860,
+      dataRowHeight: 64,
+      showCheckboxColumn: false,
+      headingRowColor: const WidgetStatePropertyAll(AppColors.background),
+      headingTextStyle: GoogleFonts.inter(
+        fontSize: 12.5,
+        fontWeight: FontWeight.w600,
+        color: AppColors.textSecondary,
+      ),
+      columns: const [
+        DataColumn2(label: Text('Member'), size: ColumnSize.L),
+        DataColumn2(label: Text('Phone'), size: ColumnSize.S),
+        DataColumn2(label: Text('Tier'), fixedWidth: 92),
+        DataColumn2(label: Text('ID check'), fixedWidth: 96),
+        DataColumn2(label: Text('Seller'), fixedWidth: 88),
+        DataColumn2(label: Text('Joined from'), fixedWidth: 104),
+        DataColumn2(label: Text('Actions'), fixedWidth: 160),
+      ],
+      rows: [
+        for (final user in users)
+          DataRow(
+            onSelectChanged: (_) => _openDetails(user),
+            cells: [
+              DataCell(
+                Row(
+                  spacing: 12,
+                  children: [
+                    _avatar(user),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _name(user),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: cell.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                          Text(
+                            (user.email ?? '').isEmpty ? 'No email' : user.email!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: cell.copyWith(
+                              fontSize: 12.5,
+                              color: AppColors.textSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              DataCell(
+                Text(
+                  user.phoneNumber.isEmpty ? '–' : user.phoneNumber,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: cell,
+                ),
+              ),
+              DataCell(_tierPill(user.sellerTier)),
+              DataCell(StatusPill.status(user.idVerificationStatus)),
+              DataCell(
+                Text(
+                  user.isBusinessSeller ? 'Business' : 'Personal',
+                  style: cell,
+                ),
+              ),
+              DataCell(StatusPill.platform(user.platform)),
+              DataCell(
+                Row(
+                  children: [
+                    IconButton(
+                      tooltip: 'View details',
+                      icon: const Icon(
+                        Icons.visibility_outlined,
+                        color: AppColors.primary,
+                      ),
+                      onPressed: () => _openDetails(user),
+                    ),
+                    IconButton(
+                      tooltip: user.isAdminApproved ? 'Suspend' : 'Activate',
+                      icon: Icon(
+                        user.isAdminApproved
+                            ? Icons.person_off_outlined
+                            : Icons.check_circle_outline_rounded,
+                        color: user.isAdminApproved
+                            ? AppColors.textSecondary
+                            : AppColors.success,
+                      ),
+                      onPressed: () => _toggleAccess(service, user),
+                    ),
+                    IconButton(
+                      tooltip: 'Remove member',
+                      icon: const Icon(
+                        Icons.delete_outline_rounded,
+                        color: AppColors.error,
+                      ),
+                      onPressed: () =>
+                          _showDeleteUserDialog(context, service, user),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
       ],
     );
   }
@@ -410,80 +506,4 @@ class _UsersScreenState extends State<UsersScreen> {
     );
   }
 
-  Widget _buildTierChip(SellerTier tier) {
-    Color color;
-    switch (tier) {
-      case SellerTier.premium:
-        color = AppColors.accentGold;
-        break;
-      case SellerTier.verified:
-        color = AppColors.success;
-        break;
-      case SellerTier.free:
-        color = Colors.grey;
-        break;
-    }
-
-    return Chip(
-      label: Text(
-        tier.toString().split('.').last.toUpperCase(),
-        style: const TextStyle(color: Colors.white, fontSize: 10),
-      ),
-      backgroundColor: color,
-      padding: EdgeInsets.zero,
-    );
-  }
-
-  Widget _buildPlatformChip(String platform) {
-    Color color;
-    String label;
-    switch (platform) {
-      case 'web':
-        color = AppColors.primary;
-        label = 'WEB';
-        break;
-      case 'app':
-        color = AppColors.success;
-        label = 'APP';
-        break;
-      default:
-        color = AppColors.accentGold;
-        label = 'BOTH';
-    }
-
-    return Chip(
-      label: Text(
-        label,
-        style: const TextStyle(color: Colors.white, fontSize: 10),
-      ),
-      backgroundColor: color,
-      padding: EdgeInsets.zero,
-    );
-  }
-
-  Widget _buildVerificationChip(String status) {
-    Color color;
-    switch (status) {
-      case 'approved':
-        color = AppColors.success;
-        break;
-      case 'pending':
-        color = AppColors.warning;
-        break;
-      case 'rejected':
-        color = Colors.red;
-        break;
-      default:
-        color = Colors.grey;
-    }
-
-    return Chip(
-      label: Text(
-        status.toUpperCase(),
-        style: const TextStyle(color: Colors.white, fontSize: 10),
-      ),
-      backgroundColor: color,
-      padding: EdgeInsets.zero,
-    );
-  }
 }

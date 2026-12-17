@@ -1,401 +1,273 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:fl_chart/fl_chart.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
+import 'package:provider/provider.dart';
 import '../../constants/app_colors.dart';
+import '../../services/firebase_service.dart';
+import '../../utils/dashboard_stats.dart';
+import '../../widgets/admin_ui.dart';
+import '../../widgets/charts.dart';
 import '../../widgets/page_header.dart';
 
-enum TimeFrame { daily, weekly, monthly }
-
-class FinanceScreen extends StatefulWidget {
+/// Totals of the real cash-on-delivery orders.
+class FinanceScreen extends StatelessWidget {
   const FinanceScreen({super.key});
 
   @override
-  State<FinanceScreen> createState() => _FinanceScreenState();
+  Widget build(BuildContext context) {
+    final service = Provider.of<FirebaseService>(context, listen: false);
+    return StreamBuilder<QuerySnapshot>(
+      stream: service.getAllOrders(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) return const ListMessage.error();
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        return FinanceSummary(
+          orders: [
+            for (final doc in snapshot.data!.docs)
+              OrderRecord.fromMap(doc.data() as Map<String, dynamic>),
+          ],
+        );
+      },
+    );
+  }
 }
 
-class _FinanceScreenState extends State<FinanceScreen> {
-  TimeFrame _currentTimeFrame = TimeFrame.monthly;
+class FinanceSummary extends StatelessWidget {
+  final List<OrderRecord> orders;
+  const FinanceSummary({super.key, required this.orders});
 
   @override
   Widget build(BuildContext context) {
-    final phone = isPhone(context);
-    final narrow = MediaQuery.sizeOf(context).width < 1100;
-    return Container(
-      color: AppColors.background,
-      child: SingleChildScrollView(
-        padding: pagePadding(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            PageHeader(
-              title: 'Financial Analytics',
-              subtitle: 'Track revenue, subscription growth, and marketplace monetization',
-              actions: [
-                _buildTimeFrameToggle(),
-              ],
-            ),
-            const SizedBox(height: 40),
-            _buildSectionHeader('Revenue Performance', Icons.account_balance_wallet_rounded),
-            const SizedBox(height: 16),
-            ResponsiveRow(
-              stack: phone,
-              spacing: 20,
-              children: [
-                _buildStatCard('Total Revenue', _getStatValue('total'), Icons.payments_rounded, AppColors.success),
-                _buildStatCard('Product Sales', _getStatValue('sales'), Icons.shopping_bag_rounded, AppColors.warning),
-                _buildStatCard('Subscriptions', _getStatValue('subs'), Icons.verified_rounded, AppColors.primary),
-              ],
-            ),
-            const SizedBox(height: 40),
-            ResponsiveRow(
-              stack: narrow,
-              spacing: 32,
-              flex: const [2, 1],
-              children: [
-                Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildSectionHeader('Revenue Trend', Icons.show_chart_rounded),
-                      const SizedBox(height: 16),
-                      _buildMainChart(),
-                    ],
+    final totals = OrderTotals.of(orders);
+    final gap = isPhone(context) ? 12.0 : 18.0;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final stack = constraints.maxWidth < 900;
+        final months = monthStarts(DateTime.now(), stack ? 6 : 12);
+        return SingleChildScrollView(
+          padding: pagePadding(context),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: gap,
+            children: [
+              _note(totals),
+              ResponsiveRow(
+                stack: constraints.maxWidth < 700,
+                spacing: gap,
+                children: [
+                  _MoneyTile(
+                    'Delivered',
+                    totals.delivered,
+                    totals.deliveredCount,
+                    Icons.task_alt_rounded,
+                    AppColors.success,
                   ),
-                Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildSectionHeader('Revenue Source', Icons.pie_chart_rounded),
-                      const SizedBox(height: 16),
-                      _buildPieChart(),
-                    ],
+                  _MoneyTile(
+                    'Still open',
+                    totals.open,
+                    totals.openCount,
+                    Icons.local_shipping_rounded,
+                    AppColors.accentGold,
                   ),
-              ],
-            ),
-            const SizedBox(height: 40),
-            _buildSectionHeader('Detailed Statistics', Icons.table_chart_rounded),
-            const SizedBox(height: 16),
-            _buildBreakdownTable(),
-            const SizedBox(height: 40),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildTimeFrameToggle() {
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: TimeFrame.values.map((tf) {
-          final isSelected = _currentTimeFrame == tf;
-          return GestureDetector(
-            onTap: () => setState(() => _currentTimeFrame = tf),
-            child: Container(
-              padding: EdgeInsets.symmetric(horizontal: isPhone(context) ? 12 : 20, vertical: 12),
-              decoration: BoxDecoration(
-                color: isSelected ? AppColors.primary : Colors.transparent,
-                borderRadius: BorderRadius.circular(11),
-              ),
-              child: Text(
-                tf.toString().split('.').last.toUpperCase(),
-                style: GoogleFonts.inter(
-                  fontSize: 12,
-                  fontWeight: FontWeight.bold,
-                  color: isSelected ? Colors.white : AppColors.textSecondary,
-                ),
-              ),
-            ),
-          );
-        }).toList(),
-      )),
-    );
-  }
-
-  String _getStatValue(String type) {
-    // Mock data based on timeframe
-    switch (_currentTimeFrame) {
-      case TimeFrame.daily:
-        if (type == 'total') return 'QAR 12,400';
-        if (type == 'sales') return 'QAR 8,200';
-        return 'QAR 4,200';
-      case TimeFrame.weekly:
-        if (type == 'total') return 'QAR 85,000';
-        if (type == 'sales') return 'QAR 55,000';
-        return 'QAR 30,000';
-      case TimeFrame.monthly:
-        if (type == 'total') return 'QAR 340,000';
-        if (type == 'sales') return 'QAR 210,000';
-        return 'QAR 130,000';
-    }
-  }
-
-  Widget _buildMainChart() {
-    return Container(
-      height: 400,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      padding: EdgeInsets.all(isPhone(context) ? 16 : 32),
-      child: LineChart(
-        LineChartData(
-          gridData: FlGridData(
-            show: true,
-            drawVerticalLine: false,
-            getDrawingHorizontalLine: (value) => FlLine(
-              color: AppColors.divider.withValues(alpha: 0.5),
-              strokeWidth: 1,
-            ),
-          ),
-          titlesData: const FlTitlesData(
-            show: true,
-            rightTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-            topTitles: AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          ),
-          borderData: FlBorderData(show: false),
-          lineBarsData: [
-            LineChartBarData(
-              spots: _getChartSpots(),
-              isCurved: true,
-              color: AppColors.primary,
-              barWidth: 4,
-              isStrokeCapRound: true,
-              dotData: FlDotData(show: true),
-              belowBarData: BarAreaData(
-                show: true,
-                gradient: LinearGradient(
-                  colors: [
-                    AppColors.primary.withValues(alpha: 0.1),
-                    AppColors.primary.withValues(alpha: 0.0),
-                  ],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  List<FlSpot> _getChartSpots() {
-    switch (_currentTimeFrame) {
-      case TimeFrame.daily:
-        return [FlSpot(0, 1), FlSpot(6, 4), FlSpot(12, 3), FlSpot(18, 5), FlSpot(23, 2)];
-      case TimeFrame.weekly:
-        return [FlSpot(0, 2), FlSpot(1, 3), FlSpot(2, 2.5), FlSpot(3, 4), FlSpot(4, 3.5), FlSpot(5, 5), FlSpot(6, 4.5)];
-      case TimeFrame.monthly:
-        return [FlSpot(0, 3), FlSpot(2, 2.5), FlSpot(4, 5), FlSpot(6, 3.8), FlSpot(8, 4.2), FlSpot(10, 3.5), FlSpot(12, 7)];
-    }
-  }
-
-  Widget _buildPieChart() {
-    return Container(
-      height: 400,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
-      ),
-      padding: EdgeInsets.all(isPhone(context) ? 16 : 32),
-      child: Column(
-        children: [
-          Expanded(
-            child: PieChart(
-              PieChartData(
-                sectionsSpace: 4,
-                centerSpaceRadius: 60,
-                sections: [
-                  PieChartSectionData(
-                    value: 65,
-                    title: '65%',
-                    color: AppColors.primary,
-                    radius: 25,
-                    titleStyle: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 12),
-                  ),
-                  PieChartSectionData(
-                    value: 35,
-                    title: '35%',
-                    color: AppColors.accentGold,
-                    radius: 25,
-                    titleStyle: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 12),
+                  _MoneyTile(
+                    'Cancelled',
+                    totals.cancelled,
+                    totals.cancelledCount,
+                    Icons.cancel_rounded,
+                    AppColors.error,
                   ),
                 ],
               ),
-            ),
+              ResponsiveRow(
+                stack: stack,
+                spacing: gap,
+                flex: const [3, 2],
+                children: [
+                  AppCard(
+                    child: Column(
+                      spacing: 18,
+                      children: [
+                        CardHeading(
+                          'Order value by month',
+                          subtitle:
+                              'Last ${months.length} months, without cancelled orders',
+                        ),
+                        SizedBox(
+                          height: 240,
+                          child: MonthlyValueChart(
+                            months: months,
+                            values: valuePerMonth(orders, months),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  AppCard(child: _recent()),
+                ],
+              ),
+            ],
           ),
-          const SizedBox(height: 24),
-          _buildLegendItem('Product Sales', AppColors.primary),
-          const SizedBox(height: 12),
-          _buildLegendItem('Subscriptions', AppColors.accentGold),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildLegendItem(String label, Color color) {
-    return Row(
-      children: [
-        Container(
-          width: 12,
-          height: 12,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-        const SizedBox(width: 8),
-        Expanded(child: Text(label, style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary))),
-        Text(
-          label == 'Product Sales' ? 'QAR 221k' : 'QAR 119k',
-          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBreakdownTable() {
+  Widget _note(OrderTotals totals) {
+    final extra = [
+      if (totals.otherCurrency > 0)
+        '${totals.otherCurrency} order(s) in another currency are not added.',
+      if (orders.length >= FirebaseService.orderLimit)
+        'Only the latest ${FirebaseService.orderLimit} orders are included.',
+    ];
     return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.02),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        color: AppColors.accentGold.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(12),
       ),
-      child: Column(
+      child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 10,
         children: [
-          Padding(
-            padding: const EdgeInsets.all(24.0),
-            child: Text(
-              'REVENUE BREAKDOWN BY CHANNEL',
-              style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: 1.2, color: AppColors.primary),
-            ),
-          ),
-          const Divider(height: 1),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: DataTable(
-            horizontalMargin: 24,
-            columnSpacing: 40,
-            headingRowColor: WidgetStateProperty.all(AppColors.background.withValues(alpha: 0.3)),
-            columns: [
-              DataColumn(label: Text('TIME PERIOD', style: GoogleFonts.inter(fontWeight: FontWeight.bold))),
-              DataColumn(label: Text('SALES REVENUE', style: GoogleFonts.inter(fontWeight: FontWeight.bold))),
-              DataColumn(label: Text('SUBSCRIPTIONS', style: GoogleFonts.inter(fontWeight: FontWeight.bold))),
-              DataColumn(label: Text('TOTAL', style: GoogleFonts.inter(fontWeight: FontWeight.bold))),
-              DataColumn(label: Text('GROWTH', style: GoogleFonts.inter(fontWeight: FontWeight.bold))),
-            ],
-            rows: [
-              _buildDataRow('May 2026', 'QAR 145,000', 'QAR 85,000', 'QAR 230,000', '+12.5%'),
-              _buildDataRow('April 2026', 'QAR 132,000', 'QAR 78,000', 'QAR 210,000', '+8.2%'),
-              _buildDataRow('March 2026', 'QAR 128,000', 'QAR 72,000', 'QAR 200,000', '+15.1%'),
-            ],
-          )),
-          const SizedBox(height: 16),
-        ],
-      ),
-    );
-  }
-
-  DataRow _buildDataRow(String period, String sales, String subs, String total, String growth) {
-    return DataRow(cells: [
-      DataCell(Text(period, style: GoogleFonts.inter(fontWeight: FontWeight.w500))),
-      DataCell(Text(sales)),
-      DataCell(Text(subs)),
-      DataCell(Text(total, style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: AppColors.primary))),
-      DataCell(Text(growth, style: const TextStyle(color: AppColors.success, fontWeight: FontWeight.bold))),
-    ]);
-  }
-
-  Widget _buildSectionHeader(String title, IconData icon) {
-    return Row(
-      children: [
-        Container(
-          width: 4,
-          height: 24,
-          decoration: BoxDecoration(
-            color: AppColors.accentGold,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Icon(icon, size: 20, color: AppColors.primary),
-        const SizedBox(width: 8),
-        Expanded(child: Text(
-          title.toUpperCase(),
-          style: GoogleFonts.inter(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.2,
+          const Icon(
+            Icons.info_outline_rounded,
+            size: 18,
             color: AppColors.primary,
           ),
-        )),
-      ],
+          Expanded(
+            child: Text(
+              [
+                'These are the prices of cash-on-delivery orders between buyers '
+                    'and sellers, not PakSale income.',
+                ...extra,
+              ].join(' '),
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                height: 1.4,
+                color: AppColors.textPrimary,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Widget _buildStatCard(String title, String value, IconData icon, Color color) {
-    return Container(
-        padding: const EdgeInsets.all(24),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.02),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(icon, color: color, size: 28),
-            ),
-            const SizedBox(width: 20),
-            Expanded(child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _recent() {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const CardHeading('Latest orders'),
+        const SizedBox(height: 10),
+        if (orders.isEmpty)
+          const ListMessage(
+            icon: Icons.receipt_long_outlined,
+            title: 'No orders yet',
+          ),
+        for (final order in orders.take(6))
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 9),
+            child: Row(
+              spacing: 10,
               children: [
-                Text(title, style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w500)),
-                const SizedBox(height: 4),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Text(value, style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    spacing: 2,
+                    children: [
+                      Text(
+                        order.title.isEmpty ? 'Untitled ad' : order.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w600,
+                          color: AppColors.textPrimary,
+                        ),
+                      ),
+                      Text(
+                        [
+                          if (order.createdAt != null)
+                            DateFormat('d MMM yyyy').format(order.createdAt!),
+                          order.isRupees
+                              ? rupees(order.price)
+                              : '${order.currency} ${NumberFormat('#,##0').format(order.price)}',
+                        ].join('  ·  '),
+                        style: GoogleFonts.inter(
+                          fontSize: 12.5,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
+                StatusPill.status(order.status),
               ],
-            )),
-          ],
-        ),
-      );
+            ),
+          ),
+      ],
+    );
   }
 }
 
+class _MoneyTile extends StatelessWidget {
+  final String label;
+  final double value;
+  final int count;
+  final IconData icon;
+  final Color color;
+  const _MoneyTile(this.label, this.value, this.count, this.icon, this.color);
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      child: Row(
+        spacing: 14,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(
+              icon,
+              size: 22,
+              color: Color.lerp(color, Colors.black, 0.25),
+            ),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$label  ·  $count ${count == 1 ? 'order' : 'orders'}',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: AppColors.textSecondary,
+                  ),
+                ),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    rupees(value),
+                    style: GoogleFonts.inter(
+                      fontSize: 23,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}

@@ -43,8 +43,6 @@ dependencies:
   cached_network_image: ^3.3.1
   fl_chart: ^0.70.0
   file_picker: ^8.0.0
-  font_awesome_flutter: ^10.7.0
-  sidebarx: ^0.7.0
   data_table_2: ^2.5.10
 
 dev_dependencies:
@@ -70,4 +68,13 @@ flutter:
   uses-material-design: true
 
   assets:
-    - assets/icons/
+    - assets/logo/
+    # Inter, cut down to Latin letters. google_fonts finds these by name, so
+    # nothing is downloaded from Google while the panel opens.
+    - assets/fonts/
+
+  fonts:
+    # Flutter web downloads Roboto at start unless a font has this name.
+    - family: Roboto
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf

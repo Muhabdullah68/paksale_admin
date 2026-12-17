@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/firebase_service.dart';
 import '../../models/product_model.dart';
 import '../../constants/app_colors.dart';
+import '../../widgets/admin_ui.dart';
 import '../../widgets/page_header.dart';
 
 class ReportsScreen extends StatefulWidget {
@@ -29,54 +30,32 @@ class _ReportsScreenState extends State<ReportsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            PageHeader(
-              title: 'Moderation Center',
-              subtitle: 'Review user reports and maintain marketplace integrity',
-              actions: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: AppColors.border),
-                  ),
-                  child: DropdownButtonHideUnderline(
-                    child: DropdownButton<String?>(
-                      value: _platformFilter,
-                      hint: Text('Platform', style: GoogleFonts.inter(fontSize: 13)),
-                      items: const [
-                        DropdownMenuItem(value: null, child: Text('All Platforms')),
-                        DropdownMenuItem(value: 'web', child: Text('Web')),
-                        DropdownMenuItem(value: 'app', child: Text('Mobile App')),
-                        DropdownMenuItem(value: 'both', child: Text('Both')),
-                      ],
-                      onChanged: (v) => setState(() => _platformFilter = v),
-                    ),
-                  ),
+            FilterBar(
+              children: [
+                PillDropdown<String?>(
+                  value: _platformFilter,
+                  options: platformOptions,
+                  onChanged: (v) => setState(() => _platformFilter = v),
                 ),
               ],
             ),
-            const SizedBox(height: 24),
-            _buildSectionHeader('Pending Investigation', Icons.gavel_rounded),
-            const SizedBox(height: 16),
+            const SizedBox(height: 14),
             Expanded(
               child: StreamBuilder<QuerySnapshot>(
                 stream: firebaseService.getReports(),
                 builder: (context, snapshot) {
-                  if (snapshot.connectionState == ConnectionState.waiting) {
+                  if (snapshot.hasError) return const ListMessage.error();
+                  if (!snapshot.hasData) {
                     return const Center(child: CircularProgressIndicator());
                   }
-                  if (snapshot.hasError) {
-                    return Center(child: Text('Error: ${snapshot.error}'));
-                  }
-                  if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                  if (snapshot.data!.docs.isEmpty) {
                     return Center(
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
                           Icon(Icons.check_circle_outline_rounded, size: 64, color: AppColors.success.withValues(alpha: 0.5)),
                           const SizedBox(height: 16),
-                          Text('All Clear!', style: GoogleFonts.playfairDisplay(fontSize: 24, fontWeight: FontWeight.bold)),
+                          Text('All Clear!', style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.bold)),
                           Text('No active reports require attention.', style: GoogleFonts.inter(color: AppColors.textSecondary)),
                         ],
                       ),
@@ -128,18 +107,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
                       return Container(
                         margin: const EdgeInsets.only(bottom: 16),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: Colors.black.withValues(alpha: 0.02),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: ListTile(
+                        child: AppCard(
+                          padding: EdgeInsets.zero,
+                          child: ListTile(
                           contentPadding: EdgeInsets.all(phone ? 14 : 20),
                           leading: phone ? null : Container(
                             padding: const EdgeInsets.all(12),
@@ -154,12 +124,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ),
                           ),
                           title: FutureBuilder<DocumentSnapshot>(
-                            future: (data['targetType']?.toString().toLowerCase() == 'product')
+                            future: (data['targetType']?.toString().toLowerCase() != 'user')
                                 ? firebaseService.getProduct(data['targetId'] ?? '')
                                 : firebaseService.getUser(data['targetId'] ?? ''),
                             builder: (context, targetSnapshot) {
                               String targetName = 'Unknown Entity';
-                              String targetType = data['targetType']?.toString().toUpperCase() ?? 'REPORT';
+                              String targetType = data['targetType']?.toString().toLowerCase() == 'user' ? 'MEMBER' : 'AD';
                               
                               if (targetSnapshot.connectionState == ConnectionState.waiting) {
                                 return Text('Loading details...', style: GoogleFonts.inter(fontSize: 14, color: Colors.grey));
@@ -167,13 +137,13 @@ class _ReportsScreenState extends State<ReportsScreen> {
 
                               if (targetSnapshot.hasData && targetSnapshot.data!.exists) {
                                 final targetData = targetSnapshot.data!.data() as Map<String, dynamic>;
-                                targetName = (data['targetType']?.toString().toLowerCase() == 'product')
+                                targetName = (data['targetType']?.toString().toLowerCase() != 'user')
                                     ? (targetData['title'] ?? 'Untitled Product')
                                     : (targetData['name'] ?? targetData['fullName'] ?? 'Unnamed User');
                               } else if (targetSnapshot.hasError) {
                                 targetName = 'Data Fetch Error';
                               } else if (targetSnapshot.connectionState == ConnectionState.done && !targetSnapshot.data!.exists) {
-                                targetName = 'Entity Deleted/Not Found';
+                                targetName = 'No longer exists';
                               }
 
                               return Row(
@@ -209,7 +179,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   border: Border.all(color: AppColors.border),
                                 ),
                                 child: Text(
-                                  'REASON: ${data['reason'] ?? 'No reason provided'}',
+                                  ['Reason: ${data['reason'] ?? 'not given'}', if ('${data['description'] ?? ''}'.trim().isNotEmpty) '${data['description']}'].join('\n'),
                                   style: GoogleFonts.inter(
                                     color: AppColors.textPrimary,
                                     fontWeight: FontWeight.w600,
@@ -260,9 +230,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 crossAxisAlignment: WrapCrossAlignment.center,
                                 children: [
                               ElevatedButton.icon(
-                                onPressed: () => _viewReportTarget(context, firebaseService, data['targetType'] ?? 'Unknown', data['targetId'] ?? ''),
+                                onPressed: () => _viewReportTarget(context, firebaseService, data['targetType'] ?? 'product', data['targetId'] ?? ''),
                                 icon: const Icon(Icons.visibility_rounded, size: 18),
-                                label: const Text('Examine Content'),
+                                label: const Text('View'),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppColors.primary.withValues(alpha: 0.05),
                                   foregroundColor: AppColors.primary,
@@ -276,6 +246,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                             ],
                           ),
                           trailing: phone ? null : statusAction,
+                        ),
                         ),
                       );
                     },
@@ -313,33 +284,6 @@ class _ReportsScreenState extends State<ReportsScreen> {
         'app' => AppColors.success,
         _ => AppColors.accentGold,
       };
-
-  Widget _buildSectionHeader(String title, IconData icon) {
-    return Row(
-      children: [
-        Container(
-          width: 4,
-          height: 24,
-          decoration: BoxDecoration(
-            color: AppColors.accentGold,
-            borderRadius: BorderRadius.circular(2),
-          ),
-        ),
-        const SizedBox(width: 12),
-        Icon(icon, size: 20, color: AppColors.primary),
-        const SizedBox(width: 8),
-        Expanded(child: Text(
-          title.toUpperCase(),
-          style: GoogleFonts.inter(
-            fontSize: 14,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.2,
-            color: AppColors.primary,
-          ),
-        )),
-      ],
-    );
-  }
 
   void _viewReportTarget(BuildContext context, FirebaseService service, String type, String id) async {
     if (id.isEmpty) {
@@ -379,9 +323,9 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   if (type.toLowerCase() == 'product') ...[
-                    if (data['images'] != null && (data['images'] as List).isNotEmpty)
+                    if (((data['imageUrls'] ?? data['images'] ?? []) as List).isNotEmpty)
                       CachedNetworkImage(
-                        imageUrl: data['images'][0],
+                        imageUrl: '${((data['imageUrls'] ?? data['images']) as List).first}',
                         height: 200,
                         width: double.infinity,
                         fit: BoxFit.cover,

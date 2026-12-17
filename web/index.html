@@ -1,23 +1,13 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
-  <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
-  -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#3A0717">
+  <meta name="robots" content="noindex">
   <meta name="description" content="PakSale Admin Panel - Manage your marketplace">
 
   <!-- iOS meta tags & icons -->
@@ -31,16 +21,85 @@
 
   <title>PakSale Admin</title>
   <link rel="manifest" href="manifest.json">
+
+  <!-- Start the big downloads at once instead of one after another. -->
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
+  <link rel="preload" as="script" href="main.dart.js">
+
+  <style>
+    html, body { height: 100%; margin: 0; background: #3A0717; }
+    #splash {
+      position: fixed; inset: 0; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; gap: 20px;
+      color: #fff; font: 600 15px/1.4 system-ui, sans-serif;
+    }
+    #splash img { width: 84px; height: 84px; border-radius: 20px; }
+    #splash small { color: #dcc8ce; font-weight: 400; font-size: 13px; }
+    #splash .bar {
+      width: 150px; height: 4px; border-radius: 4px; overflow: hidden;
+      background: rgba(255, 255, 255, .16);
+    }
+    #splash .bar i {
+      display: block; width: 45%; height: 100%; border-radius: 4px;
+      background: #E9B93B; animation: slide 1.1s ease-in-out infinite alternate;
+    }
+    #splash button {
+      border: 0; border-radius: 10px; padding: 11px 22px; cursor: pointer;
+      background: #E9B93B; color: #3A0717; font: 600 14px system-ui, sans-serif;
+    }
+    #splash [hidden] { display: none; }
+    @keyframes slide { from { margin-left: 0 } to { margin-left: 55% } }
+    @media (prefers-reduced-motion: reduce) { #splash .bar i { animation: none; } }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <div id="splash" role="status">
+    <img src="splash-logo.png" alt="">
+    <div>PakSale Admin</div>
+    <div class="bar"><i></i></div>
+    <small id="splash-note">Loading…</small>
+    <button id="splash-reload" hidden onclick="location.reload()">Reload</button>
+  </div>
+  <script>
+    // Say so when a slow connection keeps the panel waiting, and offer a
+    // reload when a download broke off: Flutter does not try again by itself.
+    function splashNote(text, offerReload) {
+      var note = document.getElementById("splash-note");
+      if (!note) return;
+      note.textContent = text;
+      if (offerReload) document.getElementById("splash-reload").hidden = false;
+    }
+    var slow = setTimeout(function () {
+      splashNote("Still loading, your connection is slow…");
+    }, 12000);
+    function loadFailed() {
+      clearTimeout(slow);
+      splashNote("The connection was interrupted.", true);
+    }
+    window.addEventListener("unhandledrejection", loadFailed);
+    window.addEventListener("error", function (event) {
+      if (event.target && event.target.tagName === "SCRIPT") loadFailed();
+    }, true);
+    window.addEventListener("flutter-first-frame", function () {
+      clearTimeout(slow);
+      var splash = document.getElementById("splash");
+      if (splash) splash.remove();
+    });
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+    // Firebase from our own address; flutter_bootstrap.js waits for it.
+    // Keep 11.9.1 in step with supportedFirebaseJsSdkVersion of
+    // firebase_core_web when that package is upgraded.
+    window.paksaleFirebase = Promise.all(
+      ["app", "auth", "firestore"].map(function (name) {
+        var url = new URL("firebasejs/11.9.1/firebase-" + name + ".js", document.baseURI);
+        return import(url.href).then(function (module) {
+          window[name === "app" ? "firebase_core" : "firebase_" + name] = module;
+        });
+      })
+    ).catch(function (error) {
+      console.error("Firebase did not load from this site:", error);
+    });
+  </script>
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>
