@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../models/user_model.dart';
 import '../../services/firebase_service.dart';
 import '../../constants/app_colors.dart';
+import '../../widgets/page_header.dart';
 import 'package:provider/provider.dart';
 
 class UserDetailsScreen extends StatefulWidget {
@@ -21,6 +22,8 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = MediaQuery.sizeOf(context).width < 1100;
+    final cardPadding = EdgeInsets.all(isPhone(context) ? 20 : 32);
     final firebaseService = Provider.of<FirebaseService>(context, listen: false);
     final user = widget.user;
 
@@ -36,24 +39,24 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
         foregroundColor: AppColors.primary,
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(32.0),
+        padding: EdgeInsets.all(narrow ? 16 : 32),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            ResponsiveRow(
+              stack: narrow,
+              spacing: narrow ? 20 : 40,
+              flex: const [1, 2],
               children: [
                 // Profile & Basic Info
-                Expanded(
-                  flex: 1,
-                  child: Card(
+                Card(
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(20),
                       side: BorderSide(color: AppColors.border),
                     ),
                     child: Padding(
-                      padding: const EdgeInsets.all(32.0),
+                      padding: cardPadding,
                       child: Column(
                         children: [
                           CircleAvatar(
@@ -68,7 +71,8 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                           ),
                           const SizedBox(height: 24),
                           Text(
-                            user.fullName,
+                            user.fullName.isEmpty ? 'No name' : user.fullName,
+                            textAlign: TextAlign.center,
                             style: GoogleFonts.playfairDisplay(
                               fontSize: 24,
                               fontWeight: FontWeight.bold,
@@ -93,6 +97,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                           ),
                           DropdownButton<String>(
                             value: _platform,
+                            isExpanded: true,
                             underline: const SizedBox.shrink(),
                             items: const [
                               DropdownMenuItem(value: 'both', child: Text('Website & Mobile App')),
@@ -113,7 +118,10 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                           const SizedBox(height: 32),
                           const Divider(),
                           const SizedBox(height: 32),
-                          _buildDetailRow('Phone', user.phoneNumber),
+                          _buildDetailRow(
+                            'Phone',
+                            user.phoneNumber.isEmpty ? 'Not provided' : user.phoneNumber,
+                          ),
                           if (user.nicNumber != null)
                             _buildDetailRow('NIC Number', user.nicNumber!),
                           _buildDetailRow('Joined', DateFormat('MMM dd, yyyy').format(user.createdAt)),
@@ -131,12 +139,8 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 40),
                 // Verification & Actions
-                Expanded(
-                  flex: 2,
-                  child: Column(
+                Column(
                     children: [
                       // Verification Status Card
                       Card(
@@ -146,7 +150,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                           side: BorderSide(color: AppColors.border),
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.all(32.0),
+                          padding: cardPadding,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -169,11 +173,12 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                               const SizedBox(height: 32),
                               const Text('Actions', style: TextStyle(fontWeight: FontWeight.bold)),
                               const SizedBox(height: 16),
-                              Row(
+                              ResponsiveRow(
+                                stack: isPhone(context),
+                                spacing: 16,
                                 children: [
                                   if (user.idVerificationStatus != 'approved')
-                                    Expanded(
-                                      child: ElevatedButton.icon(
+                                    ElevatedButton.icon(
                                         onPressed: () async {
                                           await firebaseService.updateUserStatus(
                                               user.uid, {'idVerificationStatus': 'approved'});
@@ -187,10 +192,8 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                                           padding: const EdgeInsets.symmetric(vertical: 16),
                                         ),
                                       ),
-                                    ),
                                   if (user.idVerificationStatus == 'approved')
-                                    Expanded(
-                                      child: OutlinedButton.icon(
+                                    OutlinedButton.icon(
                                         onPressed: () async {
                                           await firebaseService.updateUserStatus(
                                               user.uid, {'idVerificationStatus': 'rejected'});
@@ -204,10 +207,7 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                                           padding: const EdgeInsets.symmetric(vertical: 16),
                                         ),
                                       ),
-                                    ),
-                                  const SizedBox(width: 16),
-                                  Expanded(
-                                    child: ElevatedButton.icon(
+                                    ElevatedButton.icon(
                                       onPressed: () async {
                                         await firebaseService.updateUserStatus(
                                             user.uid, {'isAdminApproved': !user.isAdminApproved});
@@ -220,7 +220,6 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                                         foregroundColor: Colors.white,
                                         padding: const EdgeInsets.symmetric(vertical: 16),
                                       ),
-                                    ),
                                   ),
                                 ],
                               ),
@@ -230,7 +229,6 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
                       ),
                     ],
                   ),
-                ),
               ],
             ),
           ],
@@ -246,7 +244,14 @@ class _UserDetailsScreenState extends State<UserDetailsScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(label, style: GoogleFonts.inter(color: AppColors.textSecondary, fontWeight: FontWeight.w500)),
-          Text(value, style: GoogleFonts.inter(color: AppColors.primary, fontWeight: FontWeight.bold)),
+          const SizedBox(width: 12),
+          Flexible(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: GoogleFonts.inter(color: AppColors.primary, fontWeight: FontWeight.bold),
+            ),
+          ),
         ],
       ),
     );

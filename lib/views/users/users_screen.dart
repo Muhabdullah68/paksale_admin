@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../models/user_model.dart';
 import '../../services/firebase_service.dart';
 import '../../constants/app_colors.dart';
+import '../../widgets/page_header.dart';
 import 'user_details_screen.dart';
 
 class UsersScreen extends StatefulWidget {
@@ -33,42 +34,14 @@ class _UsersScreenState extends State<UsersScreen> {
     return Container(
       color: AppColors.background,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
+        padding: pagePadding(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Member Management',
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Manage platform access, verify identity, and moderate user accounts',
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Flexible(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+            PageHeader(
+              title: 'Member Management',
+              subtitle: 'Manage platform access, verify identity, and moderate user accounts',
+              actions: [
                       ElevatedButton.icon(
                         onPressed: () => _showAddUserDialog(context, firebaseService),
                         icon: const Icon(Icons.person_add_rounded, size: 18),
@@ -80,7 +53,6 @@ class _UsersScreenState extends State<UsersScreen> {
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
                       ),
-                      const SizedBox(width: 16),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         decoration: BoxDecoration(
@@ -102,7 +74,6 @@ class _UsersScreenState extends State<UsersScreen> {
                           ),
                         ),
                       ),
-                      const SizedBox(width: 16),
                       Container(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         decoration: BoxDecoration(
@@ -126,12 +97,9 @@ class _UsersScreenState extends State<UsersScreen> {
                           ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
               ],
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 24),
             _buildSectionHeader('Registered Members List', Icons.group_rounded),
             const SizedBox(height: 16),
             Expanded(
@@ -209,7 +177,13 @@ class _UsersScreenState extends State<UsersScreen> {
                                   ),
                                 ),
                                 const SizedBox(width: 12),
-                                Text(user.fullName, style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+                                Expanded(
+                                  child: Text(
+                                    user.fullName.isEmpty ? 'No name' : user.fullName,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+                                  ),
+                                ),
                               ],
                             ),
                           ),
@@ -290,7 +264,7 @@ class _UsersScreenState extends State<UsersScreen> {
         const SizedBox(width: 12),
         Icon(icon, size: 20, color: AppColors.primary),
         const SizedBox(width: 8),
-        Text(
+        Expanded(child: Text(
           title.toUpperCase(),
           style: GoogleFonts.inter(
             fontSize: 14,
@@ -298,7 +272,7 @@ class _UsersScreenState extends State<UsersScreen> {
             letterSpacing: 1.2,
             color: AppColors.primary,
           ),
-        ),
+        )),
       ],
     );
   }
@@ -358,7 +332,7 @@ class _UsersScreenState extends State<UsersScreen> {
         title: const Text('Add New Member'),
         content: Form(
           key: formKey,
-          child: Column(
+          child: SingleChildScrollView(child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
               TextFormField(
@@ -406,7 +380,7 @@ class _UsersScreenState extends State<UsersScreen> {
                 onChanged: (v) => formKey.currentState?.validate(),
               ),
             ],
-          ),
+          )),
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),

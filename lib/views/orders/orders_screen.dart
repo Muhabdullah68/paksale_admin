@@ -5,6 +5,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
 import '../../services/firebase_service.dart';
 import '../../constants/app_colors.dart';
+import '../../widgets/page_header.dart';
 
 class OrdersScreen extends StatefulWidget {
   const OrdersScreen({super.key});
@@ -16,6 +17,11 @@ class OrdersScreen extends StatefulWidget {
 class _OrdersScreenState extends State<OrdersScreen> {
   String _statusFilter = 'all';
   String? _platformFilter; // null | 'web' | 'app' | 'both'
+
+  String _nameOrNA(dynamic name) {
+    final text = name?.toString().trim() ?? '';
+    return text.isEmpty ? 'N/A' : text;
+  }
 
   Color _statusColor(String status) {
     switch (status) {
@@ -65,29 +71,14 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return Container(
       color: AppColors.background,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
+        padding: pagePadding(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('COD Orders',
-                          style: GoogleFonts.playfairDisplay(
-                            fontSize: 32, fontWeight: FontWeight.bold, color: AppColors.primary,
-                          ),
-                          overflow: TextOverflow.ellipsis),
-                      const SizedBox(height: 4),
-                      Text('Manage cash-on-delivery orders from the marketplace',
-                          style: GoogleFonts.inter(fontSize: 14, color: AppColors.textSecondary),
-                          overflow: TextOverflow.ellipsis),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
+            PageHeader(
+              title: 'COD Orders',
+              subtitle: 'Manage cash-on-delivery orders from the marketplace',
+              actions: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   decoration: BoxDecoration(
@@ -109,7 +100,6 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     ),
                   ),
                 ),
-                const SizedBox(width: 16),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   decoration: BoxDecoration(
@@ -133,7 +123,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 24),
             Expanded(
               child: StreamBuilder<QuerySnapshot>(
                 stream: firebaseService.getAllOrders(),
@@ -174,6 +164,27 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       final status = data['status'] ?? 'pending';
                       final createdAt = (data['createdAt'] as Timestamp?)?.toDate();
 
+                      final phone = isPhone(context);
+                      final badges = Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [
+                              _buildPlatformBadge((data['platform'] ?? 'both') as String),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: _statusColor(status).withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(20),
+                                  border: Border.all(color: _statusColor(status).withValues(alpha: 0.5)),
+                                ),
+                                child: Text(
+                                  (status as String).toUpperCase(),
+                                  style: GoogleFonts.inter(color: _statusColor(status), fontSize: 11, fontWeight: FontWeight.bold),
+                                ),
+                              ),
+                            ],
+                          );
+
                       return Container(
                         margin: const EdgeInsets.only(bottom: 12),
                         decoration: BoxDecoration(
@@ -184,8 +195,11 @@ class _OrdersScreenState extends State<OrdersScreen> {
                           ],
                         ),
                         child: Padding(
-                          padding: const EdgeInsets.all(20),
+                          padding: EdgeInsets.all(phone ? 14 : 20),
                           child: Row(
+                            crossAxisAlignment: phone
+                                ? CrossAxisAlignment.start
+                                : CrossAxisAlignment.center,
                             children: [
                               Container(
                                 width: 60, height: 60,
@@ -208,13 +222,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                   children: [
                                     Text(data['productTitle'] ?? '', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 15)),
                                     const SizedBox(height: 4),
-                                    Text('QAR ${(data['price'] ?? 0).toStringAsFixed(0)}', style: GoogleFonts.inter(color: AppColors.accentGold, fontWeight: FontWeight.bold)),
+                                    Text('${data['currency'] ?? 'Rs.'} ${(data['price'] ?? 0).toStringAsFixed(0)}', style: GoogleFonts.inter(color: AppColors.accentGold, fontWeight: FontWeight.bold)),
                                     const SizedBox(height: 4),
                                     Row(children: [
                                       Icon(Icons.person_outline, size: 14, color: AppColors.textSecondary),
                                       const SizedBox(width: 4),
-                                      Text('Buyer: ${data['buyerName'] ?? 'N/A'} / Seller: ${data['sellerName'] ?? 'N/A'}',
-                                          style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary)),
+                                      Expanded(child: Text('Buyer: ${_nameOrNA(data['buyerName'])} / Seller: ${_nameOrNA(data['sellerName'])}',
+                                          style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary))),
                                     ]),
                                     if (data['deliveryLocation'] != null && (data['deliveryLocation'] as String).isNotEmpty)
                                       Padding(
@@ -222,7 +236,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                         child: Row(children: [
                                           Icon(Icons.location_on, size: 14, color: AppColors.textSecondary),
                                           const SizedBox(width: 4),
-                                          Text('${data['deliveryLocation']}', style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary)),
+                                          Expanded(child: Text('${data['deliveryLocation']}', style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary))),
                                         ]),
                                       ),
                                     if (data['buyerAddress'] != null && (data['buyerAddress'] as String).isNotEmpty)
@@ -231,7 +245,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                         child: Row(children: [
                                           Icon(Icons.home, size: 14, color: AppColors.textSecondary),
                                           const SizedBox(width: 4),
-                                          Text('Address: ${data['buyerAddress']}', style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary)),
+                                          Expanded(child: Text('Address: ${data['buyerAddress']}', style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary))),
                                         ]),
                                       ),
                                     if (createdAt != null)
@@ -240,32 +254,26 @@ class _OrdersScreenState extends State<OrdersScreen> {
                                         child: Text(DateFormat('MMM dd, yyyy HH:mm').format(createdAt),
                                             style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary)),
                                       ),
+                                    if (phone)
+                                      Padding(
+                                        padding: const EdgeInsets.only(top: 10),
+                                        child: badges,
+                                      ),
                                   ],
                                 ),
                               ),
-                              const SizedBox(width: 16),
-                              _buildPlatformBadge((data['platform'] ?? 'both') as String),
-                              const SizedBox(width: 12),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: _statusColor(status).withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(20),
-                                  border: Border.all(color: _statusColor(status).withValues(alpha: 0.5)),
-                                ),
-                                child: Text(
-                                  (status as String).toUpperCase(),
-                                  style: GoogleFonts.inter(color: _statusColor(status), fontSize: 11, fontWeight: FontWeight.bold),
-                                ),
-                              ),
-                              const SizedBox(width: 16),
+                              if (!phone) ...[
+                                const SizedBox(width: 16),
+                                badges,
+                              ],
+                              SizedBox(width: phone ? 0 : 16),
                               PopupMenuButton<String>(
                                 icon: const Icon(Icons.more_vert, color: AppColors.textSecondary),
                                 onSelected: (value) async {
                                   await firebaseService.updateOrderStatus(doc.id, value);
                                   if (context.mounted) {
                                     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                      content: Text('Order ${value}ed'),
+                                      content: Text('Order $value'),
                                       backgroundColor: AppColors.success,
                                     ));
                                   }

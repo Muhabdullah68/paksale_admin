@@ -66,6 +66,10 @@ class _MainDashboardState extends State<MainDashboard> {
                 onPressed: () => _key.currentState?.openDrawer(),
                 icon: const Icon(Icons.menu),
               ),
+              actions: [
+                _NotificationBell(controller: _controller),
+                const SizedBox(width: 8),
+              ],
             ),
       drawer: isDesktop ? null : _Sidebar(controller: _controller),
       body: Row(
@@ -131,63 +135,19 @@ class _TopBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Text(
-            _getTitle(controller.selectedIndex),
-            style: GoogleFonts.playfairDisplay(
-              fontSize: 22,
-              fontWeight: FontWeight.bold,
-              color: AppColors.textPrimary,
+          AnimatedBuilder(
+            animation: controller,
+            builder: (context, _) => Text(
+              _getTitle(controller.selectedIndex),
+              style: GoogleFonts.playfairDisplay(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: AppColors.textPrimary,
+              ),
             ),
           ),
           const Spacer(),
-          StreamBuilder<QuerySnapshot>(
-            stream: Provider.of<FirebaseService>(context, listen: false)
-                .getAdminNotifications(),
-            builder: (context, snapshot) {
-              final docs = snapshot.data?.docs ?? [];
-              final unread = docs
-                  .where((d) => (d.data() as Map<String, dynamic>)['isRead'] != true)
-                  .length;
-              return Stack(
-                clipBehavior: Clip.none,
-                children: [
-                  IconButton(
-                    tooltip: 'Notifications',
-                    onPressed: () {
-                      showDialog(
-                        context: context,
-                        builder: (_) => _AdminNotificationsDialog(
-                          controller: controller,
-                        ),
-                      );
-                    },
-                    icon: const Icon(Icons.notifications_outlined,
-                        color: AppColors.textSecondary),
-                  ),
-                  if (unread > 0)
-                    Positioned(
-                      right: 6,
-                      top: 6,
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                        decoration: const BoxDecoration(
-                          color: AppColors.error,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Text(
-                          unread > 99 ? '99+' : '$unread',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              );
-            },
-          ),
+          _NotificationBell(controller: controller),
           const SizedBox(width: 16),
           const VerticalDivider(indent: 20, endIndent: 20, color: AppColors.divider),
           const SizedBox(width: 16),
@@ -230,6 +190,64 @@ class _TopBar extends StatelessWidget {
   }
 }
 
+/// Bell with an unread badge, shown on desktop, tablet and phone.
+class _NotificationBell extends StatelessWidget {
+  final SidebarXController controller;
+  const _NotificationBell({required this.controller});
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: Provider.of<FirebaseService>(context, listen: false)
+          .getAdminNotifications(),
+      builder: (context, snapshot) {
+        final docs = snapshot.data?.docs ?? [];
+        final unread = docs
+            .where((d) => (d.data() as Map<String, dynamic>)['isRead'] != true)
+            .length;
+        return Stack(
+          clipBehavior: Clip.none,
+          children: [
+            IconButton(
+              tooltip: 'Notifications',
+              onPressed: () {
+                showDialog(
+                  context: context,
+                  builder: (_) => _AdminNotificationsDialog(
+                    controller: controller,
+                  ),
+                );
+              },
+              icon: const Icon(Icons.notifications_outlined,
+                  color: AppColors.textSecondary),
+            ),
+            if (unread > 0)
+              Positioned(
+                right: 6,
+                top: 6,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
+                  decoration: const BoxDecoration(
+                    color: AppColors.error,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Text(
+                    unread > 99 ? '99+' : '$unread',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _AdminNotificationsDialog extends StatelessWidget {
   final SidebarXController controller;
   const _AdminNotificationsDialog({required this.controller});
@@ -243,7 +261,9 @@ class _AdminNotificationsDialog extends StatelessWidget {
         children: [
           const Icon(Icons.notifications_active_outlined, color: AppColors.primary),
           const SizedBox(width: 10),
-          const Expanded(child: Text('Admin Notifications')),
+          const Expanded(
+            child: Text('Admin Notifications', style: TextStyle(fontSize: 16)),
+          ),
           TextButton(
             onPressed: () async {
               await service.markAllAdminNotificationsRead();
@@ -344,6 +364,9 @@ class _Sidebar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // On phones and tablets the menu is a drawer: close it after a choice.
+    void closeDrawer() => Scaffold.maybeOf(context)?.closeDrawer();
+
     return SidebarX(
       controller: controller,
       theme: SidebarXTheme(
@@ -392,13 +415,13 @@ class _Sidebar extends StatelessWidget {
         );
       },
       items: [
-        SidebarXItem(icon: Icons.dashboard_rounded, label: 'Overview'),
-        SidebarXItem(icon: Icons.inventory_2_rounded, label: 'Inventory'),
-        SidebarXItem(icon: Icons.receipt_long_rounded, label: 'Orders'),
-        SidebarXItem(icon: Icons.group_rounded, label: 'Members'),
-        SidebarXItem(icon: Icons.gavel_rounded, label: 'Reports'),
-        SidebarXItem(icon: Icons.analytics_rounded, label: 'Finance'),
-        SidebarXItem(icon: Icons.settings_applications_rounded, label: 'Settings'),
+        SidebarXItem(icon: Icons.dashboard_rounded, label: 'Overview', onTap: closeDrawer),
+        SidebarXItem(icon: Icons.inventory_2_rounded, label: 'Inventory', onTap: closeDrawer),
+        SidebarXItem(icon: Icons.receipt_long_rounded, label: 'Orders', onTap: closeDrawer),
+        SidebarXItem(icon: Icons.group_rounded, label: 'Members', onTap: closeDrawer),
+        SidebarXItem(icon: Icons.gavel_rounded, label: 'Reports', onTap: closeDrawer),
+        SidebarXItem(icon: Icons.analytics_rounded, label: 'Finance', onTap: closeDrawer),
+        SidebarXItem(icon: Icons.settings_applications_rounded, label: 'Settings', onTap: closeDrawer),
       ],
       footerBuilder: (context, extended) {
         return Padding(

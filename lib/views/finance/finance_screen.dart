@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../constants/app_colors.dart';
+import '../../widgets/page_header.dart';
 
 enum TimeFrame { daily, weekly, monthly }
 
@@ -17,59 +18,41 @@ class _FinanceScreenState extends State<FinanceScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final phone = isPhone(context);
+    final narrow = MediaQuery.sizeOf(context).width < 1100;
     return Container(
       color: AppColors.background,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
+        padding: pagePadding(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Financial Analytics',
-                      style: GoogleFonts.playfairDisplay(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Track revenue, subscription growth, and marketplace monetization',
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
+            PageHeader(
+              title: 'Financial Analytics',
+              subtitle: 'Track revenue, subscription growth, and marketplace monetization',
+              actions: [
                 _buildTimeFrameToggle(),
               ],
             ),
             const SizedBox(height: 40),
             _buildSectionHeader('Revenue Performance', Icons.account_balance_wallet_rounded),
             const SizedBox(height: 16),
-            Row(
+            ResponsiveRow(
+              stack: phone,
+              spacing: 20,
               children: [
                 _buildStatCard('Total Revenue', _getStatValue('total'), Icons.payments_rounded, AppColors.success),
-                const SizedBox(width: 20),
                 _buildStatCard('Product Sales', _getStatValue('sales'), Icons.shopping_bag_rounded, AppColors.warning),
-                const SizedBox(width: 20),
                 _buildStatCard('Subscriptions', _getStatValue('subs'), Icons.verified_rounded, AppColors.primary),
               ],
             ),
             const SizedBox(height: 40),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            ResponsiveRow(
+              stack: narrow,
+              spacing: 32,
+              flex: const [2, 1],
               children: [
-                Expanded(
-                  flex: 2,
-                  child: Column(
+                Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildSectionHeader('Revenue Trend', Icons.show_chart_rounded),
@@ -77,11 +60,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
                       _buildMainChart(),
                     ],
                   ),
-                ),
-                const SizedBox(width: 32),
-                Expanded(
-                  flex: 1,
-                  child: Column(
+                Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       _buildSectionHeader('Revenue Source', Icons.pie_chart_rounded),
@@ -89,7 +68,6 @@ class _FinanceScreenState extends State<FinanceScreen> {
                       _buildPieChart(),
                     ],
                   ),
-                ),
               ],
             ),
             const SizedBox(height: 40),
@@ -110,14 +88,16 @@ class _FinanceScreenState extends State<FinanceScreen> {
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: AppColors.border),
       ),
-      child: Row(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
         mainAxisSize: MainAxisSize.min,
         children: TimeFrame.values.map((tf) {
           final isSelected = _currentTimeFrame == tf;
           return GestureDetector(
             onTap: () => setState(() => _currentTimeFrame = tf),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+              padding: EdgeInsets.symmetric(horizontal: isPhone(context) ? 12 : 20, vertical: 12),
               decoration: BoxDecoration(
                 color: isSelected ? AppColors.primary : Colors.transparent,
                 borderRadius: BorderRadius.circular(11),
@@ -133,7 +113,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
             ),
           );
         }).toList(),
-      ),
+      )),
     );
   }
 
@@ -169,7 +149,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(32),
+      padding: EdgeInsets.all(isPhone(context) ? 16 : 32),
       child: LineChart(
         LineChartData(
           gridData: FlGridData(
@@ -237,7 +217,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
           ),
         ],
       ),
-      padding: const EdgeInsets.all(32),
+      padding: EdgeInsets.all(isPhone(context) ? 16 : 32),
       child: Column(
         children: [
           Expanded(
@@ -282,8 +262,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
           decoration: BoxDecoration(color: color, shape: BoxShape.circle),
         ),
         const SizedBox(width: 8),
-        Text(label, style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary)),
-        const Spacer(),
+        Expanded(child: Text(label, style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary))),
         Text(
           label == 'Product Sales' ? 'QAR 221k' : 'QAR 119k',
           style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold),
@@ -316,7 +295,9 @@ class _FinanceScreenState extends State<FinanceScreen> {
             ),
           ),
           const Divider(height: 1),
-          DataTable(
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: DataTable(
             horizontalMargin: 24,
             columnSpacing: 40,
             headingRowColor: WidgetStateProperty.all(AppColors.background.withValues(alpha: 0.3)),
@@ -332,7 +313,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
               _buildDataRow('April 2026', 'QAR 132,000', 'QAR 78,000', 'QAR 210,000', '+8.2%'),
               _buildDataRow('March 2026', 'QAR 128,000', 'QAR 72,000', 'QAR 200,000', '+15.1%'),
             ],
-          ),
+          )),
           const SizedBox(height: 16),
         ],
       ),
@@ -363,7 +344,7 @@ class _FinanceScreenState extends State<FinanceScreen> {
         const SizedBox(width: 12),
         Icon(icon, size: 20, color: AppColors.primary),
         const SizedBox(width: 8),
-        Text(
+        Expanded(child: Text(
           title.toUpperCase(),
           style: GoogleFonts.inter(
             fontSize: 14,
@@ -371,14 +352,13 @@ class _FinanceScreenState extends State<FinanceScreen> {
             letterSpacing: 1.2,
             color: AppColors.primary,
           ),
-        ),
+        )),
       ],
     );
   }
 
   Widget _buildStatCard(String title, String value, IconData icon, Color color) {
-    return Expanded(
-      child: Container(
+    return Container(
         padding: const EdgeInsets.all(24),
         decoration: BoxDecoration(
           color: Colors.white,
@@ -402,18 +382,20 @@ class _FinanceScreenState extends State<FinanceScreen> {
               child: Icon(icon, color: color, size: 28),
             ),
             const SizedBox(width: 20),
-            Column(
+            Expanded(child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(title, style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 13, fontWeight: FontWeight.w500)),
                 const SizedBox(height: 4),
-                Text(value, style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(value, style: GoogleFonts.inter(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.textPrimary)),
+                ),
               ],
-            ),
+            )),
           ],
         ),
-      ),
-    );
+      );
   }
 }
 

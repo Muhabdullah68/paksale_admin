@@ -6,6 +6,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../services/firebase_service.dart';
 import '../../models/product_model.dart';
 import '../../constants/app_colors.dart';
+import '../../widgets/page_header.dart';
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -24,36 +25,14 @@ class _ReportsScreenState extends State<ReportsScreen> {
     return Container(
       color: AppColors.background,
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
+        padding: pagePadding(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Moderation Center',
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: 32,
-                          fontWeight: FontWeight.bold,
-                          color: AppColors.primary,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Review user reports and maintain marketplace integrity',
-                        style: GoogleFonts.inter(
-                          fontSize: 14,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 16),
+            PageHeader(
+              title: 'Moderation Center',
+              subtitle: 'Review user reports and maintain marketplace integrity',
+              actions: [
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   decoration: BoxDecoration(
@@ -77,7 +56,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 40),
+            const SizedBox(height: 24),
             _buildSectionHeader('Pending Investigation', Icons.gavel_rounded),
             const SizedBox(height: 16),
             Expanded(
@@ -125,6 +104,28 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       final data = report.data() as Map<String, dynamic>;
                       final status = data['status'] ?? 'pending';
 
+                      final phone = isPhone(context);
+                      final Widget statusAction = status == 'pending' 
+                            ? ElevatedButton(
+                                onPressed: () => _showResolveDialog(context, firebaseService, report.id),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: AppColors.primary,
+                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                ),
+                                child: const Text('Resolve'),
+                              )
+                            : Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: AppColors.success.withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  'RESOLVED',
+                                  style: GoogleFonts.inter(color: AppColors.success, fontWeight: FontWeight.bold, fontSize: 10),
+                                ),
+                              );
+
                       return Container(
                         margin: const EdgeInsets.only(bottom: 16),
                         decoration: BoxDecoration(
@@ -139,8 +140,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           ],
                         ),
                         child: ListTile(
-                          contentPadding: const EdgeInsets.all(20),
-                          leading: Container(
+                          contentPadding: EdgeInsets.all(phone ? 14 : 20),
+                          leading: phone ? null : Container(
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
                               color: (status == 'resolved' ? AppColors.success : AppColors.warning).withValues(alpha: 0.1),
@@ -168,7 +169,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 final targetData = targetSnapshot.data!.data() as Map<String, dynamic>;
                                 targetName = (data['targetType']?.toString().toLowerCase() == 'product')
                                     ? (targetData['title'] ?? 'Untitled Product')
-                                    : (targetData['fullName'] ?? 'Unnamed User');
+                                    : (targetData['name'] ?? targetData['fullName'] ?? 'Unnamed User');
                               } else if (targetSnapshot.hasError) {
                                 targetName = 'Data Fetch Error';
                               } else if (targetSnapshot.connectionState == ConnectionState.done && !targetSnapshot.data!.exists) {
@@ -221,9 +222,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 children: [
                                   Icon(Icons.person_outline, size: 14, color: AppColors.textSecondary),
                                   const SizedBox(width: 4),
-                                  Text(
-                                    'Reported by: ${data['reporterName'] ?? data['reporterId'] ?? 'Anonymous'}',
-                                    style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary),
+                                  Expanded(
+                                    child: Text(
+                                      'Reported by: ${data['reporterName'] ?? data['reporterId'] ?? 'Anonymous'}',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary),
+                                    ),
                                   ),
                                   const SizedBox(width: 8),
                                   Container(
@@ -242,7 +246,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                       ),
                                     ),
                                   ),
-                                  const Spacer(),
+                                  const SizedBox(width: 8),
                                   Text(
                                     _formatTimestamp(data['timestamp'] ?? data['createdAt']),
                                     style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary),
@@ -250,6 +254,11 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                 ],
                               ),
                               const SizedBox(height: 16),
+                              Wrap(
+                                spacing: 12,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
                               ElevatedButton.icon(
                                 onPressed: () => _viewReportTarget(context, firebaseService, data['targetType'] ?? 'Unknown', data['targetId'] ?? ''),
                                 icon: const Icon(Icons.visibility_rounded, size: 18),
@@ -261,28 +270,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                                 ),
                               ),
+                                  if (phone) statusAction,
+                                ],
+                              ),
                             ],
                           ),
-                          trailing: status == 'pending' 
-                            ? ElevatedButton(
-                                onPressed: () => _showResolveDialog(context, firebaseService, report.id),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                                child: const Text('Resolve'),
-                              )
-                            : Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: AppColors.success.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  'RESOLVED',
-                                  style: GoogleFonts.inter(color: AppColors.success, fontWeight: FontWeight.bold, fontSize: 10),
-                                ),
-                              ),
+                          trailing: phone ? null : statusAction,
                         ),
                       );
                     },
@@ -335,7 +328,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         const SizedBox(width: 12),
         Icon(icon, size: 20, color: AppColors.primary),
         const SizedBox(width: 8),
-        Text(
+        Expanded(child: Text(
           title.toUpperCase(),
           style: GoogleFonts.inter(
             fontSize: 14,
@@ -343,7 +336,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             letterSpacing: 1.2,
             color: AppColors.primary,
           ),
-        ),
+        )),
       ],
     );
   }
@@ -405,12 +398,12 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       ),
                     const SizedBox(height: 16),
                     Text('Title: ${data['title'] ?? 'N/A'}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                    Text('Price: QAR ${data['price'] ?? '0'}'),
+                    Text('Price: ${data['currency'] ?? 'Rs.'} ${data['price'] ?? '0'}'),
                     Text('Description: ${data['description'] ?? 'No description'}'),
                   ] else ...[
-                    Text('Name: ${data['fullName'] ?? 'N/A'}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                    Text('Name: ${data['name'] ?? data['fullName'] ?? 'N/A'}', style: const TextStyle(fontWeight: FontWeight.bold)),
                     Text('Email: ${data['email'] ?? 'N/A'}'),
-                    Text('Phone: ${data['phoneNumber'] ?? 'N/A'}'),
+                    Text('Phone: ${data['phone'] ?? data['phoneNumber'] ?? 'N/A'}'),
                   ],
                 ],
               ),

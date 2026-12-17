@@ -6,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../services/firebase_service.dart';
 import '../../constants/app_colors.dart';
+import '../../widgets/page_header.dart';
 import '../../utils/theme_provider.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -78,35 +79,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
     return Container(
       color: AppColors.background,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
+        padding: pagePadding(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             // --- Premium Header ---
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'System Configuration',
-                      style: GoogleFonts.playfairDisplay(
-                        fontSize: 32,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      'Manage your platform settings and administrative controls',
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        color: AppColors.textSecondary,
-                      ),
-                    ),
-                  ],
-                ),
+            PageHeader(
+              title: 'System Configuration',
+              subtitle: 'Manage your platform settings and administrative controls',
+              actions: [
                 _buildLogoutButton(context),
               ],
             ),
@@ -129,14 +110,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // --- Content Management Grid ---
             _buildSectionHeader('Marketplace Experience', Icons.auto_awesome),
             const SizedBox(height: 16),
-            GridView.count(
-              crossAxisCount: 3,
-              shrinkWrap: true,
-              crossAxisSpacing: 20,
-              mainAxisSpacing: 20,
-              childAspectRatio: 1.5,
-              physics: const NeverScrollableScrollPhysics(),
-              children: [
+            _buildCardGrid(
+              [
                 _buildFancyActionCard(
                   context,
                   'Promotional Banners',
@@ -177,39 +152,31 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // --- CMS Section ---
             _buildSectionHeader('Legal & Compliance', Icons.gavel_rounded),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildFancyActionCard(
-                    context,
-                    'Terms of Service',
-                    'Platform usage rules and user agreements',
-                    Icons.article_rounded,
-                    Colors.blueGrey,
-                    () => _showCMSEditor(context, 'terms', 'Terms of Service'),
-                  ),
+            _buildCardGrid(
+              [
+                _buildFancyActionCard(
+                  context,
+                  'Terms of Service',
+                  'Platform usage rules and user agreements',
+                  Icons.article_rounded,
+                  Colors.blueGrey,
+                  () => _showCMSEditor(context, 'terms', 'Terms of Service'),
                 ),
-                const SizedBox(width: 20),
-                Expanded(
-                  child: _buildFancyActionCard(
-                    context,
-                    'Privacy Policy',
-                    'Data protection and privacy standards',
-                    Icons.privacy_tip_rounded,
-                    Colors.indigo,
-                    () => _showCMSEditor(context, 'privacy', 'Privacy Policy'),
-                  ),
+                _buildFancyActionCard(
+                  context,
+                  'Privacy Policy',
+                  'Data protection and privacy standards',
+                  Icons.privacy_tip_rounded,
+                  Colors.indigo,
+                  () => _showCMSEditor(context, 'privacy', 'Privacy Policy'),
                 ),
-                const SizedBox(width: 20),
-                Expanded(
-                  child: _buildFancyActionCard(
-                    context,
-                    'Support & FAQ',
-                    'Help center and customer service portal',
-                    Icons.contact_support_rounded,
-                    Colors.teal,
-                    () => _showCMSEditor(context, 'help', 'Help & Support'),
-                  ),
+                _buildFancyActionCard(
+                  context,
+                  'Support & FAQ',
+                  'Help center and customer service portal',
+                  Icons.contact_support_rounded,
+                  Colors.teal,
+                  () => _showCMSEditor(context, 'help', 'Help & Support'),
                 ),
               ],
             ),
@@ -219,34 +186,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
             // --- Maintenance Section ---
             _buildSectionHeader('System Maintenance', Icons.settings_suggest_rounded),
             const SizedBox(height: 16),
-            Row(
-              children: [
-                Expanded(
-                  child: _buildFancyActionCard(
-                    context,
-                    'Audit Logs',
-                    'Track every administrative action and change',
-                    Icons.history_edu_rounded,
-                    AppColors.textSecondary,
-                    () => _showSystemLogs(context),
-                  ),
+            _buildCardGrid(
+              [
+                _buildFancyActionCard(
+                  context,
+                  'Audit Logs',
+                  'Track every administrative action and change',
+                  Icons.history_edu_rounded,
+                  AppColors.textSecondary,
+                  () => _showSystemLogs(context),
                 ),
-                const SizedBox(width: 20),
-                Expanded(
-                  child: _buildFancyActionCard(
-                    context,
-                    'Cloud Backups',
-                    'Automated data snapshot and recovery',
-                    Icons.cloud_done_rounded,
-                    AppColors.info,
-                    () {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(content: Text('Daily backups are automated in Firebase')),
-                      );
-                    },
-                  ),
+                _buildFancyActionCard(
+                  context,
+                  'Cloud Backups',
+                  'Automated data snapshot and recovery',
+                  Icons.cloud_done_rounded,
+                  AppColors.info,
+                  () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Daily backups are automated in Firebase')),
+                    );
+                  },
                 ),
-                const Expanded(child: SizedBox()), // Placeholder for balance
               ],
             ),
             const SizedBox(height: 60),
@@ -270,7 +231,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         const SizedBox(width: 12),
         Icon(icon, size: 20, color: AppColors.primary),
         const SizedBox(width: 8),
-        Text(
+        Expanded(child: Text(
           title.toUpperCase(),
           style: GoogleFonts.inter(
             fontSize: 14,
@@ -278,8 +239,29 @@ class _SettingsScreenState extends State<SettingsScreen> {
             letterSpacing: 1.2,
             color: AppColors.primary,
           ),
-        ),
+        )),
       ],
+    );
+  }
+
+  /// Cards in up to three columns, fewer when there is less room.
+  Widget _buildCardGrid(List<Widget> cards) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = constraints.maxWidth;
+        final columns = width >= 900 ? 3 : (width >= 560 ? 2 : 1);
+        return GridView(
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            crossAxisSpacing: 20,
+            mainAxisSpacing: 20,
+            mainAxisExtent: 250,
+          ),
+          children: cards,
+        );
+      },
     );
   }
 
@@ -295,6 +277,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           borderRadius: BorderRadius.circular(12),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
             const Icon(Icons.power_settings_new_rounded, color: AppColors.error, size: 18),
             const SizedBox(width: 8),
@@ -353,17 +336,21 @@ class _SettingsScreenState extends State<SettingsScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.all(24.0),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: SizedBox(width: double.infinity, child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 16,
+              runSpacing: 16,
               children: [
                 Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
                     const CircleAvatar(
                       backgroundColor: AppColors.primary,
                       child: Icon(Icons.admin_panel_settings, color: Colors.white),
                     ),
                     const SizedBox(width: 16),
-                    Column(
+                    Flexible(child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
@@ -375,7 +362,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 13),
                         ),
                       ],
-                    ),
+                    )),
                   ],
                 ),
                 ElevatedButton.icon(
@@ -389,7 +376,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   ),
                 ),
               ],
-            ),
+            )),
           ),
           const Divider(height: 1),
           StreamBuilder<QuerySnapshot>(

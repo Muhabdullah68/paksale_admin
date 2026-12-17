@@ -66,7 +66,7 @@ class DashboardHome extends StatelessWidget {
             _responsiveCards([
               _DashboardCardData('Categories', firebaseService.watchCount('categories'), Icons.category, AppColors.primary, onTap: () => onCardTap(6)),
               _DashboardCardData('Active Banners', firebaseService.watchCount('banners', where: firebaseService.activeBannersQuery), Icons.image, AppColors.accentGold, onTap: () => onCardTap(6)),
-              _DashboardCardData('Active Reports', firebaseService.watchCount('reports', where: firebaseService.pendingReportsQuery), Icons.report_problem, AppColors.error, onTap: () => onCardTap(4)),
+              _DashboardCardData('Active Reports', firebaseService.watchOpenReports(), Icons.report_problem, AppColors.error, onTap: () => onCardTap(4)),
               _DashboardCardData('COD Orders', firebaseService.watchCount('cod_orders'), Icons.receipt_long, AppColors.success, onTap: () => onCardTap(2)),
             ]),
             const SizedBox(height: 40),
@@ -133,7 +133,7 @@ class DashboardHome extends StatelessWidget {
         const SizedBox(width: 12),
         Icon(icon, size: 20, color: AppColors.primary),
         const SizedBox(width: 8),
-        Text(
+        Expanded(child: Text(
           title.toUpperCase(),
           style: GoogleFonts.inter(
             fontSize: 14,
@@ -141,7 +141,7 @@ class DashboardHome extends StatelessWidget {
             letterSpacing: 1.2,
             color: AppColors.primary,
           ),
-        ),
+        )),
       ],
     );
   }
