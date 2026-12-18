@@ -128,18 +128,32 @@ List<DateTime> monthStarts(DateTime now, int months) => [
 ];
 
 /// Value of the orders placed in each month, leaving out cancelled ones.
+/// With [where], only the orders it accepts are added.
 List<double> valuePerMonth(
   Iterable<OrderRecord> orders,
-  List<DateTime> months,
-) {
+  List<DateTime> months, {
+  bool Function(OrderRecord order)? where,
+}) {
   final totals = List<double>.filled(months.length, 0);
   for (final order in orders) {
     final date = order.createdAt;
     if (date == null || order.isCancelled || !order.isRupees) continue;
+    if (where != null && !where(order)) continue;
     final i = months.indexWhere(
       (m) => m.year == date.year && m.month == date.month,
     );
     if (i >= 0) totals[i] += order.price;
   }
   return totals;
+}
+
+/// How many months the chart shows: back to the oldest order, at least
+/// [least] and at most [most].
+int monthsToShow(Iterable<OrderRecord> orders, DateTime now,
+    {int least = 6, int most = 12}) {
+  final dates = orders.map((o) => o.createdAt).whereType<DateTime>();
+  if (dates.isEmpty) return least;
+  final oldest = dates.reduce((a, b) => a.isBefore(b) ? a : b);
+  final span = (now.year - oldest.year) * 12 + now.month - oldest.month + 1;
+  return span.clamp(least, most);
 }

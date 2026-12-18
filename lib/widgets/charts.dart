@@ -102,13 +102,15 @@ class ChartSeries {
   int get total => values.fold(0, (a, b) => a + b);
 }
 
-/// Lines over time, one per series, all on the same count axis.
-class CountLineChart extends StatelessWidget {
+/// Bars over time, one bar per series in each step, all on one count axis.
+/// Counts are whole events per day or week, so bars read better than lines
+/// that zig-zag between zero and one.
+class CountBarChart extends StatelessWidget {
   final List<DateTime> starts;
   final List<ChartSeries> series;
   final bool weekly;
 
-  const CountLineChart({
+  const CountBarChart({
     super.key,
     required this.starts,
     required this.series,
@@ -127,12 +129,18 @@ class CountLineChart extends StatelessWidget {
       label: series.map((s) => '${s.label}: ${s.total}').join(', '),
       child: LayoutBuilder(
         builder: (context, constraints) {
+          final plotWidth = math.max(1.0, constraints.maxWidth - 36);
+          final perStep = plotWidth / starts.length;
+          // Room for the bars of one step, with a gap to the next step.
+          final rod = ((perStep * 0.72 - 2 * (series.length - 1)) / series.length)
+              .clamp(2.0, 16.0);
           final labels = math.max(2, constraints.maxWidth ~/ 80);
           final every = math.max(1, (starts.length / labels).ceil());
-          return LineChart(
-            LineChartData(
+          return BarChart(
+            BarChartData(
               minY: 0,
               maxY: axisMax(peak),
+              alignment: BarChartAlignment.spaceAround,
               gridData: _grid(step),
               borderData: FlBorderData(show: false),
               titlesData: FlTitlesData(
@@ -152,7 +160,6 @@ class CountLineChart extends StatelessWidget {
                 bottomTitles: AxisTitles(
                   sideTitles: SideTitles(
                     showTitles: true,
-                    interval: 1,
                     reservedSize: 28,
                     getTitlesWidget: (v, meta) {
                       final i = v.round();
@@ -173,45 +180,43 @@ class CountLineChart extends StatelessWidget {
                   ),
                 ),
               ),
-              lineTouchData: LineTouchData(
-                touchTooltipData: LineTouchTooltipData(
+              barTouchData: BarTouchData(
+                touchTooltipData: BarTouchTooltipData(
                   getTooltipColor: (_) => AppColors.sidebarBackground,
                   fitInsideHorizontally: true,
                   fitInsideVertically: true,
-                  getTooltipItems: (spots) => [
-                    for (final spot in spots)
-                      LineTooltipItem(
-                        spot == spots.first
-                            ? '${weekly ? 'Week of ' : ''}'
-                                  '${day.format(starts[spot.x.round()])}\n'
-                            : '',
-                        _tooltipStyle.copyWith(fontWeight: FontWeight.w400),
-                        children: [
-                          TextSpan(
-                            text:
-                                '${series[spot.barIndex].label}: '
-                                '${spot.y.toInt()}',
-                            style: _tooltipStyle,
-                          ),
-                        ],
-                      ),
-                  ],
+                  // One tooltip per step, naming every series.
+                  getTooltipItem: (group, _, _, rodIndex) => rodIndex != 0
+                      ? null
+                      : BarTooltipItem(
+                          '${weekly ? 'Week of ' : ''}${day.format(starts[group.x])}\n',
+                          _tooltipStyle.copyWith(fontWeight: FontWeight.w400),
+                          children: [
+                            for (final (i, s) in series.indexed)
+                              TextSpan(
+                                text: '${i == 0 ? '' : '\n'}${s.label}: ${s.values[group.x]}',
+                                style: _tooltipStyle,
+                              ),
+                          ],
+                        ),
                 ),
               ),
-              lineBarsData: [
-                for (final s in series)
-                  LineChartBarData(
-                    spots: [
-                      for (var i = 0; i < s.values.length; i++)
-                        FlSpot(i.toDouble(), s.values[i].toDouble()),
+              barGroups: [
+                for (var i = 0; i < starts.length; i++)
+                  BarChartGroupData(
+                    x: i,
+                    barsSpace: 2,
+                    barRods: [
+                      for (final s in series)
+                        BarChartRodData(
+                          toY: s.values[i].toDouble(),
+                          color: s.color,
+                          width: rod,
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(math.min(4, rod / 2)),
+                          ),
+                        ),
                     ],
-                    color: s.color,
-                    barWidth: 2,
-                    dotData: FlDotData(show: starts.length <= 14),
-                    belowBarData: BarAreaData(
-                      show: true,
-                      color: s.color.withValues(alpha: 0.07),
-                    ),
                   ),
               ],
             ),
@@ -361,24 +366,39 @@ class RankedBars extends StatelessWidget {
   }
 }
 
-/// Rupee value per month.
-class MonthlyValueChart extends StatelessWidget {
-  final List<DateTime> months;
+/// One part of a stacked monthly bar, such as delivered or still open.
+class MoneySeries {
+  final String label;
+  final Color color;
   final List<double> values;
-  const MonthlyValueChart({
+  const MoneySeries(this.label, this.color, this.values);
+
+  double get total => values.fold(0, (a, b) => a + b);
+}
+
+/// Rupee value per month, each bar split into [series] from the bottom up.
+class StackedMonthChart extends StatelessWidget {
+  final List<DateTime> months;
+  final List<MoneySeries> series;
+  const StackedMonthChart({
     super.key,
     required this.months,
-    required this.values,
+    required this.series,
   });
 
   @override
   Widget build(BuildContext context) {
-    final peak = values.fold<double>(0, math.max);
+    final sums = [
+      for (var i = 0; i < months.length; i++)
+        series.fold<double>(0, (t, s) => t + s.values[i]),
+    ];
+    final peak = sums.fold<double>(0, math.max);
     final top = peak == 0 ? 1000.0 : axisMax(peak);
     final step = peak == 0 ? 250.0 : axisStep(peak);
     final short = NumberFormat.compact();
     return Semantics(
-      label: 'Order value by month',
+      label: 'Order value by month. '
+          '${series.map((s) => '${s.label} ${rupees(s.total)}').join(', ')}',
       child: LayoutBuilder(
         builder: (context, constraints) {
           final narrow = constraints.maxWidth / months.length < 44;
@@ -408,9 +428,8 @@ class MonthlyValueChart extends StatelessWidget {
                     getTitlesWidget: (v, meta) => SideTitleWidget(
                       meta: meta,
                       child: Text(
-                        DateFormat(
-                          narrow ? 'MMMMM' : 'MMM',
-                        ).format(months[v.toInt()]),
+                        DateFormat(narrow ? 'MMMMM' : 'MMM')
+                            .format(months[v.toInt()]),
                         style: _axisStyle,
                       ),
                     ),
@@ -422,25 +441,36 @@ class MonthlyValueChart extends StatelessWidget {
                   getTooltipColor: (_) => AppColors.sidebarBackground,
                   fitInsideHorizontally: true,
                   fitInsideVertically: true,
-                  getTooltipItem: (group, _, rod, _) => BarTooltipItem(
-                    '${DateFormat('MMMM yyyy').format(months[group.x])}\n'
-                    '${rupees(rod.toY)}',
-                    _tooltipStyle,
+                  getTooltipItem: (group, _, _, _) => BarTooltipItem(
+                    '${DateFormat('MMMM yyyy').format(months[group.x])}\n',
+                    _tooltipStyle.copyWith(fontWeight: FontWeight.w400),
+                    children: [
+                      for (final s in series)
+                        TextSpan(
+                          text: '${s.label}: ${rupees(s.values[group.x])}\n',
+                          style: _tooltipStyle,
+                        ),
+                      TextSpan(
+                        text: 'Total: ${rupees(sums[group.x])}',
+                        style: _tooltipStyle,
+                      ),
+                    ],
                   ),
                 ),
               ),
               barGroups: [
-                for (var i = 0; i < values.length; i++)
+                for (var i = 0; i < months.length; i++)
                   BarChartGroupData(
                     x: i,
                     barRods: [
                       BarChartRodData(
-                        toY: values[i],
-                        color: AppColors.chartMaroon,
+                        toY: sums[i],
                         width: narrow ? 12 : 22,
+                        color: Colors.transparent,
                         borderRadius: const BorderRadius.vertical(
                           top: Radius.circular(4),
                         ),
+                        rodStackItems: _stack(i),
                       ),
                     ],
                   ),
@@ -450,5 +480,23 @@ class MonthlyValueChart extends StatelessWidget {
         },
       ),
     );
+  }
+
+  /// Parts of month [i], with a thin white line between them.
+  List<BarChartRodStackItem> _stack(int i) {
+    final items = <BarChartRodStackItem>[];
+    var from = 0.0;
+    for (final s in series) {
+      final v = s.values[i];
+      if (v <= 0) continue;
+      items.add(BarChartRodStackItem(
+        from,
+        from + v,
+        s.color,
+        const BorderSide(color: Colors.white, width: 1),
+      ));
+      from += v;
+    }
+    return items;
   }
 }

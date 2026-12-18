@@ -193,18 +193,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   AppColors.textSecondary,
                   () => _showSystemLogs(context),
                 ),
-                _buildFancyActionCard(
-                  context,
-                  'Cloud Backups',
-                  'Automated data snapshot and recovery',
-                  Icons.cloud_done_rounded,
-                  AppColors.info,
-                  () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Daily backups are automated in Firebase')),
-                    );
-                  },
-                ),
               ],
             ),
             const SizedBox(height: 60),
@@ -385,7 +373,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             children: [
               _buildSettingToggle(
                 'Dark Mode',
-                'Switch between light and dark themes',
+                'Dark theme for this admin panel',
                 isDarkMode,
                 (val) => themeProvider.toggleTheme(),
               ),
@@ -399,7 +387,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               const Divider(height: 32),
               _buildSettingToggle(
                 'Allow New Listings',
-                'Enable or disable new product uploads from sellers',
+                'Turn off to pause new ads on the website and app (edits still work)',
                 data['allowNewListings'] ?? true,
                 (val) => service.updateGeneralSetting('allowNewListings', val),
               ),
@@ -409,66 +397,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 'Force all sellers to be ID-verified before listing',
                 data['requireIdVerification'] ?? false,
                 (val) => service.updateGeneralSetting('requireIdVerification', val),
-              ),
-              const Divider(height: 32),
-              _buildSettingInput(
-                'Platform Commission (%)',
-                'Set the percentage taken from each sale',
-                data['commissionRate']?.toString() ?? '5',
-                (val) => service.updateGeneralSetting('commissionRate', double.tryParse(val) ?? 5.0),
-              ),
-              const Divider(height: 32),
-              _buildSectionHeader('Payment Gateways', Icons.payments_rounded),
-              const SizedBox(height: 16),
-              _buildSettingToggle(
-                'Enable Credit/Debit Cards',
-                'Allow users to pay using Visa, Mastercard, etc.',
-                data['enableCards'] ?? true,
-                (val) => service.updateGeneralSetting('enableCards', val),
-              ),
-              const Divider(height: 24),
-              _buildSettingToggle(
-                'Enable JazzCash',
-                'Allow users to pay using JazzCash mobile wallet',
-                data['enableJazzCash'] ?? true,
-                (val) => service.updateGeneralSetting('enableJazzCash', val),
-              ),
-              const Divider(height: 24),
-              _buildSettingToggle(
-                'Enable EasyPaisa',
-                'Allow users to pay using EasyPaisa mobile wallet',
-                data['enableEasyPaisa'] ?? true,
-                (val) => service.updateGeneralSetting('enableEasyPaisa', val),
-              ),
-              const Divider(height: 32),
-              _buildSectionHeader('Privacy & Safety Features', Icons.shield_rounded),
-              const SizedBox(height: 16),
-              _buildSettingToggle(
-                'Women Privacy Mode',
-                'Enable privacy-by-default for female users (hide phone, location, gender)',
-                data['enableWomenPrivacy'] ?? true,
-                (val) => service.updateGeneralSetting('enableWomenPrivacy', val),
-              ),
-              const Divider(height: 24),
-              _buildSettingToggle(
-                'Anonymous Selling',
-                'Allow sellers to list products without showing their name',
-                data['enableAnonymousSelling'] ?? true,
-                (val) => service.updateGeneralSetting('enableAnonymousSelling', val),
-              ),
-              const Divider(height: 24),
-              _buildSettingToggle(
-                'Female Support Team',
-                'Enable dedicated female support agent contact option',
-                data['enableFemaleSupport'] ?? true,
-                (val) => service.updateGeneralSetting('enableFemaleSupport', val),
-              ),
-              const Divider(height: 24),
-              _buildSettingToggle(
-                'Chat Privacy Warnings',
-                'Warn users when they share sensitive info (phone, CNIC, bank) in chat',
-                data['enableChatPrivacyWarnings'] ?? true,
-                (val) => service.updateGeneralSetting('enableChatPrivacyWarnings', val),
               ),
             ],
           );
@@ -499,42 +427,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
             );
           },
           activeTrackColor: AppColors.primary,
-        ),
-      ],
-    );
-  }
-
-  Widget _buildSettingInput(String title, String subtitle, String initialValue, Function(String) onSave) {
-    final controller = TextEditingController(text: initialValue);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 14.5, color: AppColors.textPrimary)),
-              Text(subtitle, style: GoogleFonts.inter(color: AppColors.textSecondary, fontSize: 13)),
-            ],
-          ),
-        ),
-        SizedBox(
-          width: 100,
-          child: TextField(
-            controller: controller,
-            keyboardType: TextInputType.number,
-            textAlign: TextAlign.center,
-            decoration: InputDecoration(
-              contentPadding: const EdgeInsets.symmetric(vertical: 8),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
-            ),
-            onSubmitted: (val) {
-              onSave(val);
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(content: Text('$title updated')),
-              );
-            },
-          ),
         ),
       ],
     );

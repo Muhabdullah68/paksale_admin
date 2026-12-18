@@ -331,7 +331,7 @@ class _ActivityCardState extends State<ActivityCard> {
           ),
           SizedBox(
             height: 220,
-            child: CountLineChart(
+            child: CountBarChart(
               starts: starts,
               series: series,
               weekly: _days > 31,

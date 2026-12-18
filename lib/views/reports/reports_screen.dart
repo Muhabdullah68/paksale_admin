@@ -3,11 +3,26 @@ import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:intl/intl.dart';
 import '../../services/firebase_service.dart';
 import '../../models/product_model.dart';
 import '../../constants/app_colors.dart';
 import '../../widgets/admin_ui.dart';
+import '../../widgets/charts.dart';
 import '../../widgets/page_header.dart';
+import '../finance/finance_screen.dart' show GridOfTiles;
+
+/// Plain words for the reasons the apps save.
+String reportReasonLabel(String? reason) => switch (reason) {
+      'scam' => 'Scam or fraud',
+      'inappropriateContent' => 'Inappropriate content',
+      'misleadingInfo' => 'Misleading information',
+      'spam' => 'Spam',
+      'harassment' => 'Harassment',
+      'other' => 'Other',
+      null || '' => 'No reason given',
+      _ => reason[0].toUpperCase() + reason.substring(1),
+    };
 
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key});
@@ -18,272 +33,258 @@ class ReportsScreen extends StatefulWidget {
 
 class _ReportsScreenState extends State<ReportsScreen> {
   String? _platformFilter; // null | 'web' | 'app' | 'both'
+  String _status = 'pending'; // 'pending' | 'resolved' | 'all'
+
+  /// Lookups kept across rebuilds so names do not flicker.
+  final Map<String, Future<DocumentSnapshot>> _lookups = {};
+
+  Future<DocumentSnapshot> _lookup(FirebaseService service, bool user, String id) =>
+      _lookups.putIfAbsent('${user ? 'u' : 'p'}:$id',
+          () => user ? service.getUser(id) : service.getProduct(id));
+
+  static Map<String, dynamic> _data(QueryDocumentSnapshot d) => d.data() as Map<String, dynamic>;
+  static bool _isUser(Map<String, dynamic> d) => d['targetType']?.toString().toLowerCase() == 'user';
+  static DateTime? _date(Map<String, dynamic> d) {
+    final t = d['timestamp'] ?? d['createdAt'];
+    return t is Timestamp ? t.toDate() : null;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final firebaseService = Provider.of<FirebaseService>(context, listen: false);
-
+    final service = Provider.of<FirebaseService>(context, listen: false);
+    final gap = isPhone(context) ? 12.0 : 18.0;
     return Container(
       color: AppColors.background,
-      child: Padding(
-        padding: pagePadding(context),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            FilterBar(
+      child: StreamBuilder<QuerySnapshot>(
+        stream: service.getReports(),
+        builder: (context, snapshot) {
+          if (snapshot.hasError) return const ListMessage.error();
+          if (!snapshot.hasData) return const Center(child: CircularProgressIndicator());
+          final all = snapshot.data!.docs
+              .where((d) => _platformFilter == null || (_data(d)['platform'] ?? 'both') == _platformFilter)
+              .toList()
+            ..sort((a, b) {
+              final x = _date(_data(a)), y = _date(_data(b));
+              if (x == null) return 1;
+              if (y == null) return -1;
+              return y.compareTo(x);
+            });
+          bool open(QueryDocumentSnapshot d) => (_data(d)['status'] ?? 'pending') != 'resolved';
+          final openCount = all.where(open).length;
+          final shown = all
+              .where((d) => _status == 'all' || (_status == 'pending') == open(d))
+              .toList();
+          final reasons = <String, int>{};
+          for (final d in all) {
+            final r = reportReasonLabel(_data(d)['reason']?.toString());
+            reasons[r] = (reasons[r] ?? 0) + 1;
+          }
+          final topReasons = reasons.entries.toList()..sort((a, b) => b.value.compareTo(a.value));
+
+          return LayoutBuilder(builder: (context, c) {
+            final wide = c.maxWidth >= 1000;
+            final list = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
               children: [
-                PillDropdown<String?>(
-                  value: _platformFilter,
-                  options: platformOptions,
-                  onChanged: (v) => setState(() => _platformFilter = v),
-                ),
+                if (shown.isEmpty)
+                  AppCard(
+                    child: ListMessage(
+                      icon: Icons.check_circle_outline_rounded,
+                      title: _status == 'pending' ? 'All clear' : 'No reports here',
+                      detail: _status == 'pending' ? 'No open reports need attention.' : null,
+                    ),
+                  ),
+                for (final d in shown) _reportCard(context, service, d),
               ],
-            ),
-            const SizedBox(height: 14),
-            Expanded(
-              child: StreamBuilder<QuerySnapshot>(
-                stream: firebaseService.getReports(),
-                builder: (context, snapshot) {
-                  if (snapshot.hasError) return const ListMessage.error();
-                  if (!snapshot.hasData) {
-                    return const Center(child: CircularProgressIndicator());
-                  }
-                  if (snapshot.data!.docs.isEmpty) {
-                    return Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.check_circle_outline_rounded, size: 64, color: AppColors.success.withValues(alpha: 0.5)),
-                          const SizedBox(height: 16),
-                          Text('All Clear!', style: GoogleFonts.inter(fontSize: 24, fontWeight: FontWeight.bold)),
-                          Text('No active reports require attention.', style: GoogleFonts.inter(color: AppColors.textSecondary)),
-                        ],
-                      ),
-                    );
-                  }
-
-                  var docs = snapshot.data!.docs
-                      .where((d) => _platformFilter == null ||
-                          ((d.data() as Map<String, dynamic>)['platform'] ?? 'both') == _platformFilter)
-                      .toList();
-                  docs.sort((a, b) {
-                    final dataA = a.data() as Map<String, dynamic>;
-                    final dataB = b.data() as Map<String, dynamic>;
-                    final timeA = (dataA['timestamp'] ?? dataA['createdAt']) as Timestamp?;
-                    final timeB = (dataB['timestamp'] ?? dataB['createdAt']) as Timestamp?;
-                    if (timeA == null) return 1;
-                    if (timeB == null) return -1;
-                    return timeB.compareTo(timeA);
-                  });
-                  
-                  return ListView.builder(
-                    itemCount: docs.length,
-                    itemBuilder: (context, index) {
-                      final report = docs[index];
-                      final data = report.data() as Map<String, dynamic>;
-                      final status = data['status'] ?? 'pending';
-
-                      final phone = isPhone(context);
-                      final Widget statusAction = status == 'pending' 
-                            ? ElevatedButton(
-                                onPressed: () => _showResolveDialog(context, firebaseService, report.id),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                                child: const Text('Resolve'),
-                              )
-                            : Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                                decoration: BoxDecoration(
-                                  color: AppColors.success.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Text(
-                                  'RESOLVED',
-                                  style: GoogleFonts.inter(color: AppColors.success, fontWeight: FontWeight.bold, fontSize: 10),
-                                ),
-                              );
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 16),
-                        child: AppCard(
-                          padding: EdgeInsets.zero,
-                          child: ListTile(
-                          contentPadding: EdgeInsets.all(phone ? 14 : 20),
-                          leading: phone ? null : Container(
-                            padding: const EdgeInsets.all(12),
-                            decoration: BoxDecoration(
-                              color: (status == 'resolved' ? AppColors.success : AppColors.warning).withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Icon(
-                              status == 'resolved' ? Icons.verified_user_rounded : Icons.report_gmailerrorred_rounded,
-                              color: status == 'resolved' ? AppColors.success : AppColors.warning,
-                              size: 28,
-                            ),
-                          ),
-                          title: FutureBuilder<DocumentSnapshot>(
-                            future: (data['targetType']?.toString().toLowerCase() != 'user')
-                                ? firebaseService.getProduct(data['targetId'] ?? '')
-                                : firebaseService.getUser(data['targetId'] ?? ''),
-                            builder: (context, targetSnapshot) {
-                              String targetName = 'Unknown Entity';
-                              String targetType = data['targetType']?.toString().toLowerCase() == 'user' ? 'MEMBER' : 'AD';
-                              
-                              if (targetSnapshot.connectionState == ConnectionState.waiting) {
-                                return Text('Loading details...', style: GoogleFonts.inter(fontSize: 14, color: Colors.grey));
-                              }
-
-                              if (targetSnapshot.hasData && targetSnapshot.data!.exists) {
-                                final targetData = targetSnapshot.data!.data() as Map<String, dynamic>;
-                                targetName = (data['targetType']?.toString().toLowerCase() != 'user')
-                                    ? (targetData['title'] ?? 'Untitled Product')
-                                    : (targetData['name'] ?? targetData['fullName'] ?? 'Unnamed User');
-                              } else if (targetSnapshot.hasError) {
-                                targetName = 'Data Fetch Error';
-                              } else if (targetSnapshot.connectionState == ConnectionState.done && !targetSnapshot.data!.exists) {
-                                targetName = 'No longer exists';
-                              }
-
-                              return Row(
-                                children: [
-                                  Text(
-                                    '$targetType: ',
-                                    style: GoogleFonts.inter(
-                                      fontWeight: FontWeight.w800,
-                                      fontSize: 12,
-                                      color: AppColors.primary.withValues(alpha: 0.6),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: Text(
-                                      targetName,
-                                      style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 16),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                ],
-                              );
-                            },
-                          ),
-                          subtitle: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SizedBox(height: 8),
-                              Container(
-                                padding: const EdgeInsets.all(12),
-                                decoration: BoxDecoration(
-                                  color: AppColors.background,
-                                  borderRadius: BorderRadius.circular(10),
-                                  border: Border.all(color: AppColors.border),
-                                ),
-                                child: Text(
-                                  ['Reason: ${data['reason'] ?? 'not given'}', if ('${data['description'] ?? ''}'.trim().isNotEmpty) '${data['description']}'].join('\n'),
-                                  style: GoogleFonts.inter(
-                                    color: AppColors.textPrimary,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 13,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 12),
-                              Row(
-                                children: [
-                                  Icon(Icons.person_outline, size: 14, color: AppColors.textSecondary),
-                                  const SizedBox(width: 4),
-                                  Expanded(
-                                    child: Text(
-                                      'Reported by: ${data['reporterName'] ?? data['reporterId'] ?? 'Anonymous'}',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: GoogleFonts.inter(fontSize: 12, color: AppColors.textSecondary),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                    decoration: BoxDecoration(
-                                      color: _platformColor((data['platform'] ?? 'both') as String).withValues(alpha: 0.1),
-                                      borderRadius: BorderRadius.circular(10),
-                                      border: Border.all(color: _platformColor((data['platform'] ?? 'both') as String).withValues(alpha: 0.4)),
-                                    ),
-                                    child: Text(
-                                      _platformLabel((data['platform'] ?? 'both') as String),
-                                      style: GoogleFonts.inter(
-                                        fontSize: 9,
-                                        fontWeight: FontWeight.bold,
-                                        color: _platformColor((data['platform'] ?? 'both') as String),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Text(
-                                    _formatTimestamp(data['timestamp'] ?? data['createdAt']),
-                                    style: GoogleFonts.inter(fontSize: 11, color: AppColors.textSecondary),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 16),
-                              Wrap(
-                                spacing: 12,
-                                runSpacing: 8,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                              ElevatedButton.icon(
-                                onPressed: () => _viewReportTarget(context, firebaseService, data['targetType'] ?? 'product', data['targetId'] ?? ''),
-                                icon: const Icon(Icons.visibility_rounded, size: 18),
-                                label: const Text('View'),
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: AppColors.primary.withValues(alpha: 0.05),
-                                  foregroundColor: AppColors.primary,
-                                  elevation: 0,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                              ),
-                                  if (phone) statusAction,
-                                ],
-                              ),
-                            ],
-                          ),
-                          trailing: phone ? null : statusAction,
-                        ),
-                        ),
-                      );
-                    },
-                  );
-                },
+            );
+            final side = AppCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 16,
+                children: [
+                  const CardHeading('Why people report', subtitle: 'All reports'),
+                  if (topReasons.isEmpty)
+                    const ListMessage(icon: Icons.flag_outlined, title: 'No reports yet')
+                  else
+                    RankedBars(entries: topReasons),
+                ],
               ),
-            ),
-          ],
-        ),
+            );
+            return SingleChildScrollView(
+              padding: pagePadding(context),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: gap,
+                children: [
+                  GridOfTiles(
+                    spacing: gap,
+                    columns: c.maxWidth < 560 ? 2 : 4,
+                    children: [
+                      _CountTile('Open', openCount, Icons.flag_rounded, AppColors.warning),
+                      _CountTile('Resolved', all.length - openCount, Icons.task_alt_rounded, AppColors.success),
+                      _CountTile('On ads', all.where((d) => !_isUser(_data(d))).length,
+                          Icons.sell_outlined, AppColors.primary),
+                      _CountTile('On members', all.where((d) => _isUser(_data(d))).length,
+                          Icons.person_outline_rounded, AppColors.info),
+                    ],
+                  ),
+                  FilterBar(
+                    children: [
+                      ChoicePills<String>(
+                        value: _status,
+                        options: {
+                          'pending': 'Open ($openCount)',
+                          'resolved': 'Resolved',
+                          'all': 'All',
+                        },
+                        onChanged: (v) => setState(() => _status = v),
+                      ),
+                      PillDropdown<String?>(
+                        value: _platformFilter,
+                        options: platformOptions,
+                        onChanged: (v) => setState(() => _platformFilter = v),
+                      ),
+                    ],
+                  ),
+                  if (wide)
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: gap,
+                      children: [Expanded(flex: 5, child: list), Expanded(flex: 2, child: side)],
+                    )
+                  else ...[list, side],
+                ],
+              ),
+            );
+          });
+        },
       ),
     );
   }
 
-  String _formatTimestamp(dynamic timestamp) {
-    if (timestamp == null) return 'Unknown time';
-    DateTime date;
-    if (timestamp is Timestamp) {
-      date = timestamp.toDate();
-    } else if (timestamp is DateTime) {
-      date = timestamp;
-    } else {
-      return 'Invalid time';
-    }
-    return '${date.day}/${date.month}/${date.year}';
+  Widget _reportCard(BuildContext context, FirebaseService service, QueryDocumentSnapshot report) {
+    final data = _data(report);
+    final user = _isUser(data);
+    final resolved = (data['status'] ?? 'pending') == 'resolved';
+    final targetId = '${data['targetId'] ?? ''}';
+    final reporterId = '${data['reporterId'] ?? ''}';
+    final description = '${data['description'] ?? ''}'.trim();
+    final date = _date(data);
+    final phone = isPhone(context);
+    final muted = GoogleFonts.inter(fontSize: 12.5, color: AppColors.textSecondary);
+
+    final actions = Wrap(
+      spacing: 10,
+      runSpacing: 8,
+      children: [
+        OutlinedButton.icon(
+          onPressed: () => _viewReportTarget(context, service, user ? 'user' : 'product', targetId),
+          icon: const Icon(Icons.visibility_outlined, size: 18),
+          label: Text(user ? 'View member' : 'View ad'),
+        ),
+        if (!resolved)
+          ElevatedButton.icon(
+            onPressed: () => _showResolveDialog(context, service, report.id),
+            icon: const Icon(Icons.check_rounded, size: 18),
+            label: const Text('Mark resolved'),
+          ),
+      ],
+    );
+
+    return AppCard(
+      padding: EdgeInsets.all(phone ? 14 : 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: (resolved ? AppColors.success : AppColors.warning).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(user ? Icons.person_outline_rounded : Icons.sell_outlined,
+                    size: 20, color: resolved ? AppColors.approveButton : AppColors.primary),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 2,
+                  children: [
+                    Text(user ? 'Reported member' : 'Reported ad', style: muted),
+                    FutureBuilder<DocumentSnapshot>(
+                      future: targetId.isEmpty ? null : _lookup(service, user, targetId),
+                      builder: (context, s) {
+                        var name = '…';
+                        if (targetId.isEmpty || s.hasError) {
+                          name = 'Unknown';
+                        } else if (s.connectionState == ConnectionState.done) {
+                          final t = s.data?.data() as Map<String, dynamic>?;
+                          name = t == null
+                              ? 'No longer exists'
+                              : '${(user ? (t['name'] ?? t['fullName'] ?? t['email']) : t['title']) ?? 'Untitled'}';
+                        }
+                        return Text(name,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                                fontSize: 15.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary));
+                      },
+                    ),
+                  ],
+                ),
+              ),
+              StatusPill(resolved ? 'Resolved' : 'Open', resolved ? AppColors.success : AppColors.warning),
+            ],
+          ),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppColors.background,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 4,
+              children: [
+                Text(reportReasonLabel(data['reason']?.toString()),
+                    style: GoogleFonts.inter(
+                        fontSize: 13.5, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                if (description.isNotEmpty)
+                  Text(description,
+                      style: GoogleFonts.inter(fontSize: 13, height: 1.4, color: AppColors.textPrimary)),
+              ],
+            ),
+          ),
+          Wrap(
+            spacing: 14,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              FutureBuilder<DocumentSnapshot>(
+                future: reporterId.isEmpty ? null : _lookup(service, true, reporterId),
+                builder: (context, s) {
+                  final t = s.data?.data() as Map<String, dynamic>?;
+                  final who = '${data['reporterName'] ?? t?['name'] ?? t?['email'] ?? (reporterId.isEmpty ? 'Anonymous' : 'A member')}';
+                  return Text('Reported by $who', style: muted);
+                },
+              ),
+              StatusPill.platform('${data['platform'] ?? 'both'}'),
+              if (date != null) Text(DateFormat('d MMM yyyy, h:mm a').format(date), style: muted),
+            ],
+          ),
+          actions,
+        ],
+      ),
+    );
   }
-
-  String _platformLabel(String platform) => switch (platform) {
-        'web' => 'WEB',
-        'app' => 'APP',
-        _ => 'BOTH',
-      };
-
-  Color _platformColor(String platform) => switch (platform) {
-        'web' => AppColors.primary,
-        'app' => AppColors.success,
-        _ => AppColors.accentGold,
-      };
 
   void _viewReportTarget(BuildContext context, FirebaseService service, String type, String id) async {
     if (id.isEmpty) {
@@ -420,5 +421,48 @@ extension StringExtension on String {
   String capitalize() {
     if (isEmpty) return this;
     return "${this[0].toUpperCase()}${substring(1).toLowerCase()}";
+  }
+}
+
+class _CountTile extends StatelessWidget {
+  final String label;
+  final int value;
+  final IconData icon;
+  final Color color;
+  const _CountTile(this.label, this.value, this.icon, this.color);
+
+  @override
+  Widget build(BuildContext context) {
+    return AppCard(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        spacing: 12,
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.14),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Icon(icon, size: 20, color: Color.lerp(color, Colors.black, 0.3)),
+          ),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('$value',
+                    style: GoogleFonts.inter(
+                        fontSize: 22, fontWeight: FontWeight.w700, color: AppColors.textPrimary)),
+                Text(label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(fontSize: 12.5, color: AppColors.textSecondary)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

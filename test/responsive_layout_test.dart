@@ -157,7 +157,8 @@ void main() {
           ],
         ),
       );
-      expect(find.text('Rs. 8,250,000'), findsOneWidget);
+      expect(find.text('Rs. 8,250,000'), findsWidgets);
+      expect(find.text('Toyota Corolla'), findsOneWidget);
     });
 
     testWidgets('Member details fit at $width', (tester) async {
