@@ -127,6 +127,7 @@ class FirebaseService {
   }
 
   Future<void> deleteUser(String uid) async {
+    await _firestore.collection('public_profiles').doc(uid).delete();
     await _firestore.collection('users').doc(uid).delete();
     await _logAction('Delete User', 'UID: $uid');
   }
@@ -191,19 +192,53 @@ class FirebaseService {
     await _logAction('Update Product Platform', 'PID: $productId, Platform: $platform');
   }
 
-  // Admin Management
-  Future<void> createAdmin(String email, String password) async {
-    // This requires Cloud Functions for production-grade admin management
-    // For now, we store admin records in a collection
-    await _firestore.collection('admins').add({
-      'email': email,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    await _logAction('Create Admin', 'Email: $email');
+  // Admin Management. An admin is a member whose record has isAdmin: true;
+  // the database rules give only them admin access.
+
+  /// Whether [uid] may use the admin panel.
+  Future<bool> isAdmin(String uid) async {
+    final doc = await _firestore.collection('users').doc(uid).get();
+    return doc.data()?['isAdmin'] == true;
+  }
+
+  /// Makes the registered member with [email] an admin.
+  Future<void> createAdmin(String email) async {
+    final wanted = email.trim();
+    var found = await _firestore
+        .collection('users')
+        .where('email', isEqualTo: wanted)
+        .limit(1)
+        .get();
+    if (found.docs.isEmpty && wanted != wanted.toLowerCase()) {
+      found = await _firestore
+          .collection('users')
+          .where('email', isEqualTo: wanted.toLowerCase())
+          .limit(1)
+          .get();
+    }
+    if (found.docs.isEmpty) {
+      throw StateError(
+        'No member uses $wanted. They need to register on PakSale first.',
+      );
+    }
+    await found.docs.first.reference.update({'isAdmin': true});
+    await _logAction('Add Admin', 'Email: $wanted');
+  }
+
+  /// Takes admin access away from [uid]. Admins cannot remove themselves.
+  Future<void> removeAdmin(String uid, String email) async {
+    if (uid == _auth.currentUser?.uid) {
+      throw StateError('You cannot remove your own admin access.');
+    }
+    await _firestore.collection('users').doc(uid).update({'isAdmin': false});
+    await _logAction('Remove Admin', 'Email: $email');
   }
 
   Stream<QuerySnapshot> getAdmins() {
-    return _firestore.collection('admins').snapshots();
+    return _firestore
+        .collection('users')
+        .where('isAdmin', isEqualTo: true)
+        .snapshots();
   }
 
   // Categories

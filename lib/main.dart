@@ -5,8 +5,8 @@ import 'package:provider/provider.dart';
 import 'services/firebase_service.dart';
 import 'utils/app_theme.dart';
 import 'utils/theme_provider.dart';
-import 'views/dashboard/main_dashboard.dart';
 import 'views/auth/login_screen.dart';
+import 'views/auth/admin_gate.dart';
 
 // Firebase configuration for PakSale
 const firebaseOptions = FirebaseOptions(
@@ -57,7 +57,7 @@ class PakSaleAdminApp extends StatelessWidget {
             return const Scaffold(body: Center(child: CircularProgressIndicator()));
           }
           if (snapshot.hasData) {
-            return const MainDashboard();
+            return AdminGate(key: ValueKey(snapshot.data!.uid), uid: snapshot.data!.uid);
           }
           return const LoginScreen();
         },

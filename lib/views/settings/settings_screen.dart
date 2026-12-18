@@ -1,3 +1,4 @@
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -18,25 +19,26 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   final _adminEmailController = TextEditingController();
-  final _adminPasswordController = TextEditingController();
 
   void _showAddAdminDialog() {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Add New Admin'),
+        title: const Text('Add an admin'),
         content: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            Text(
+              'The person must already have a PakSale account. They sign in '
+              'here with that same email and password.',
+              style: GoogleFonts.inter(fontSize: 13, color: AppColors.textSecondary),
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: _adminEmailController,
-              decoration: const InputDecoration(labelText: 'Admin Email'),
-            ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _adminPasswordController,
-              decoration: const InputDecoration(labelText: 'Password'),
-              obscureText: true,
+              keyboardType: TextInputType.emailAddress,
+              decoration: const InputDecoration(labelText: 'Member email'),
             ),
           ],
         ),
@@ -51,17 +53,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
               final scaffoldMessenger = ScaffoldMessenger.of(context);
               final navigator = Navigator.of(context);
               try {
-                await firebaseService.createAdmin(
-                  _adminEmailController.text.trim(),
-                  _adminPasswordController.text.trim(),
-                );
+                await firebaseService.createAdmin(_adminEmailController.text);
+                _adminEmailController.clear();
                 navigator.pop();
                 scaffoldMessenger.showSnackBar(
-                  const SnackBar(content: Text('Admin added successfully')),
+                  const SnackBar(content: Text('Admin added')),
                 );
+              } on StateError catch (e) {
+                scaffoldMessenger.showSnackBar(SnackBar(content: Text(e.message)));
               } catch (e) {
                 scaffoldMessenger.showSnackBar(
-                  SnackBar(content: Text('Error adding admin: $e')),
+                  SnackBar(content: Text('Could not add the admin: $e')),
                 );
               }
             },
@@ -318,21 +320,28 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 separatorBuilder: (context, index) => const Divider(height: 1, indent: 24, endIndent: 24),
                 itemBuilder: (context, index) {
                   final admin = snapshot.data!.docs[index];
+                  final data = admin.data() as Map<String, dynamic>;
+                  final email = '${data['email'] ?? ''}';
+                  final name = '${data['name'] ?? ''}';
+                  final isMe = admin.id == FirebaseAuth.instance.currentUser?.uid;
                   return ListTile(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 8),
                     leading: CircleAvatar(
                       backgroundColor: Colors.blueGrey[50],
                       child: Text(
-                        admin['email'][0].toUpperCase(),
+                        (email.isEmpty ? '?' : email[0]).toUpperCase(),
                         style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold),
                       ),
                     ),
-                    title: Text(admin['email'], style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
-                    subtitle: const Text('Full Administrative Access'),
-                    trailing: IconButton(
-                      icon: Icon(Icons.delete_outline_rounded, color: AppColors.error.withValues(alpha: 0.7)),
-                      onPressed: () => _confirmDeleteAdmin(context, admin),
-                    ),
+                    title: Text(email, style: GoogleFonts.inter(fontWeight: FontWeight.w500)),
+                    subtitle: Text(isMe ? 'You · full access' : (name.isEmpty ? 'Full access' : '$name · full access')),
+                    trailing: isMe
+                        ? null
+                        : IconButton(
+                            tooltip: 'Remove admin access',
+                            icon: Icon(Icons.delete_outline_rounded, color: AppColors.error.withValues(alpha: 0.7)),
+                            onPressed: () => _confirmDeleteAdmin(context, admin.id, email),
+                          ),
                   );
                 },
               );
@@ -526,18 +535,25 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  void _confirmDeleteAdmin(BuildContext context, QueryDocumentSnapshot admin) {
+  void _confirmDeleteAdmin(BuildContext context, String uid, String email) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Revoke Access'),
-        content: Text('Are you sure you want to remove ${admin['email']} from the admin team?'),
+        title: const Text('Remove admin access'),
+        content: Text('$email will keep their PakSale account but can no longer use the admin panel.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context), child: const Text('Cancel')),
           ElevatedButton(
-            onPressed: () {
-              admin.reference.delete();
+            onPressed: () async {
+              final messenger = ScaffoldMessenger.of(context);
               Navigator.pop(context);
+              try {
+                await Provider.of<FirebaseService>(this.context, listen: false)
+                    .removeAdmin(uid, email);
+              } catch (e) {
+                messenger.showSnackBar(SnackBar(
+                    content: Text(e is StateError ? e.message : 'Could not remove: $e')));
+              }
             },
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.error),
             child: const Text('Revoke'),
