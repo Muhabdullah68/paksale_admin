@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:market_place_admin/views/dashboard/dashboard_home.dart' show readableLogDetails;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:market_place_admin/utils/dashboard_stats.dart';
@@ -127,5 +128,26 @@ void main() {
     expect(opened, 2);
     expect(third, isEmpty);
     await c.cancel();
+  });
+
+  test('running totals count everything created up to each step', () {
+    final now = DateTime(2026, 12, 18, 15);
+    final starts = bucketStarts(now, 3);
+    final dates = [DateTime(2026, 11, 1), DateTime(2026, 12, 16, 9), DateTime(2026, 12, 18, 8)];
+    expect(runningTotals(dates, starts, now), [2, 2, 3]);
+  });
+
+  test('period counts compare with the period before', () {
+    final now = DateTime(2026, 12, 18, 15);
+    final dates = [DateTime(2026, 12, 17), DateTime(2026, 12, 10), DateTime(2026, 12, 5), DateTime(2026, 11, 1)];
+    final c = periodCounts(dates, now, 7);
+    expect(c.now, 1);
+    expect(c.before, 2);
+  });
+
+  test('admin activity reads without IDs or code names', () {
+    expect(readableLogDetails('PID: KfkpCg4b, Status: ProductStatus.approved'), 'Status: approved');
+    expect(readableLogDetails('UID: W093q, Data: {idVerificationStatus: approved}'), 'Data: idVerificationStatus: approved');
+    expect(readableLogDetails('UID: jPlG, Data: {isAdminApproved: true}'), 'Data: AdminApproved: true');
   });
 }

@@ -86,6 +86,19 @@ class FirebaseService {
         .snapshots());
   }
 
+  /// When this admin last opened the notifications, saved per admin so it
+  /// carries across devices.
+  Stream<DateTime?> watchFeedSeen(String uid) => _firestore
+      .collection('admin_state')
+      .doc(uid)
+      .snapshots()
+      .map((d) => (d.data()?['feedSeenAt'] as Timestamp?)?.toDate());
+
+  Future<void> markFeedSeen(String uid) => _firestore
+      .collection('admin_state')
+      .doc(uid)
+      .set({'feedSeenAt': FieldValue.serverTimestamp()}, SetOptions(merge: true));
+
   Future<void> markAdminNotificationRead(String id) async {
     await _firestore.collection('admin_notifications').doc(id).update({
       'isRead': true,

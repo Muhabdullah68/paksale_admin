@@ -17,6 +17,8 @@ class UserModel {
   final String platform;
   final DateTime createdAt;
   final bool hasDate; // false when the record has no creation date
+  /// When the member last opened the website or app, if known.
+  final DateTime? lastActiveAt;
 
   UserModel({
     required this.uid,
@@ -32,6 +34,7 @@ class UserModel {
     this.platform = 'both',
     required this.createdAt,
     this.hasDate = true,
+    this.lastActiveAt,
   });
 
   /// First non-empty value among [keys].
@@ -63,6 +66,7 @@ class UserModel {
       platform: map['platform'] ?? 'both',
       createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       hasDate: map['createdAt'] is Timestamp,
+      lastActiveAt: (map['lastActiveAt'] as Timestamp?)?.toDate(),
     );
   }
 

@@ -250,7 +250,7 @@ class _PaidAdsFormState extends State<_PaidAdsForm> {
   }
 }
 
-/// PakSale's own social pages. Empty ones are hidden on the website and app.
+/// PakSale's own social pages. An empty one opens the network's home page.
 class SocialLinksCard extends StatelessWidget {
   const SocialLinksCard({super.key});
 
@@ -317,7 +317,7 @@ class _SocialFormState extends State<_SocialForm> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _heading('Social links',
-              'Links to PakSale\'s own pages. Icons with no link are hidden.'),
+              'Links to PakSale\'s own pages. Until a link is added, its icon opens that site\'s home page.'),
           for (final entry in socialNetworkNames.entries)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),

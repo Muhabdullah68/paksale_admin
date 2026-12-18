@@ -1,13 +1,9 @@
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:intl/intl.dart';
-import 'package:provider/provider.dart';
 import '../../constants/app_colors.dart';
 import '../../models/product_model.dart';
 import '../../models/user_model.dart';
-import '../../services/firebase_service.dart';
 import '../../widgets/app_logo_icon.dart';
 import '../../widgets/page_header.dart';
 import '../finance/finance_screen.dart';
@@ -16,6 +12,7 @@ import '../products/products_screen.dart';
 import '../reports/reports_screen.dart';
 import '../settings/settings_screen.dart';
 import '../users/users_screen.dart';
+import 'admin_feed.dart';
 import 'dashboard_home.dart';
 
 class AdminSection {
@@ -133,7 +130,12 @@ class _MainDashboardState extends State<MainDashboard> {
                 _TopBar(
                   section: adminSections[_index],
                   phone: phone,
-                  onOpenMembers: () => _open(3),
+                  onOpenFeed: (kind) => switch (kind) {
+                    FeedKind.member => _open(3),
+                    FeedKind.ad => _navigateToProducts(status: ProductStatus.pending),
+                    FeedKind.report => _open(4),
+                    FeedKind.order => _open(2),
+                  },
                 ),
                 Expanded(
                   child: IndexedStack(
@@ -158,11 +160,11 @@ class _MainDashboardState extends State<MainDashboard> {
 class _TopBar extends StatelessWidget {
   final AdminSection section;
   final bool phone;
-  final VoidCallback onOpenMembers;
+  final void Function(FeedKind kind) onOpenFeed;
   const _TopBar({
     required this.section,
     required this.phone,
-    required this.onOpenMembers,
+    required this.onOpenFeed,
   });
 
   @override
@@ -211,7 +213,7 @@ class _TopBar extends StatelessWidget {
                   ],
                 ),
               ),
-              _NotificationBell(onOpenMembers: onOpenMembers),
+              AdminFeedBell(onOpen: onOpenFeed),
               const _AccountButton(),
             ],
           ),
@@ -515,143 +517,3 @@ class AdminBottomBar extends StatelessWidget {
   }
 }
 
-/// Bell with an unread badge.
-class _NotificationBell extends StatelessWidget {
-  final VoidCallback onOpenMembers;
-  const _NotificationBell({required this.onOpenMembers});
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: Provider.of<FirebaseService>(
-        context,
-        listen: false,
-      ).getAdminNotifications(),
-      builder: (context, snapshot) {
-        final docs = snapshot.data?.docs ?? [];
-        final unread = docs
-            .where((d) => (d.data() as Map<String, dynamic>)['isRead'] != true)
-            .length;
-        return IconButton(
-          tooltip: 'Notifications',
-          onPressed: () => showDialog(
-            context: context,
-            builder: (_) =>
-                _AdminNotificationsDialog(onOpenMembers: onOpenMembers),
-          ),
-          icon: Badge(
-            isLabelVisible: unread > 0,
-            backgroundColor: AppColors.error,
-            label: Text(unread > 99 ? '99+' : '$unread'),
-            child: const Icon(
-              Icons.notifications_outlined,
-              color: AppColors.textSecondary,
-            ),
-          ),
-        );
-      },
-    );
-  }
-}
-
-class _AdminNotificationsDialog extends StatelessWidget {
-  final VoidCallback onOpenMembers;
-  const _AdminNotificationsDialog({required this.onOpenMembers});
-
-  @override
-  Widget build(BuildContext context) {
-    final service = Provider.of<FirebaseService>(context, listen: false);
-    final size = MediaQuery.sizeOf(context);
-
-    return AlertDialog(
-      insetPadding: const EdgeInsets.all(16),
-      title: const Text('New registrations'),
-      content: SizedBox(
-        width: size.width < 600 ? double.maxFinite : 520,
-        height: (size.height * 0.6).clamp(160.0, 420.0),
-        child: StreamBuilder<QuerySnapshot>(
-          stream: service.getAdminNotifications(),
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return const Text('Could not load notifications.');
-            }
-            if (!snapshot.hasData) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            final docs = snapshot.data!.docs;
-            if (docs.isEmpty) {
-              return const Center(child: Text('No new registrations yet.'));
-            }
-            return ListView.separated(
-              itemCount: docs.length,
-              separatorBuilder: (_, _) => const Divider(height: 1),
-              itemBuilder: (context, i) {
-                final doc = docs[i];
-                final data = doc.data() as Map<String, dynamic>;
-                final isRead = data['isRead'] == true;
-                final createdAt = data['createdAt'] as Timestamp?;
-                final when = createdAt != null
-                    ? DateFormat(
-                        'dd MMM yyyy, HH:mm',
-                      ).format(createdAt.toDate())
-                    : '';
-                return ListTile(
-                  dense: true,
-                  contentPadding: EdgeInsets.zero,
-                  leading: CircleAvatar(
-                    backgroundColor: isRead
-                        ? AppColors.background
-                        : AppColors.accentGold.withValues(alpha: 0.25),
-                    child: Icon(
-                      isRead
-                          ? Icons.mark_email_read_outlined
-                          : Icons.person_add_alt_1,
-                      size: 18,
-                      color: isRead
-                          ? AppColors.textSecondary
-                          : AppColors.primary,
-                    ),
-                  ),
-                  title: Text(
-                    data['title']?.toString() ?? 'New Registration',
-                    style: TextStyle(
-                      fontWeight: isRead ? FontWeight.normal : FontWeight.bold,
-                    ),
-                  ),
-                  subtitle: Text(
-                    '${data['body'] ?? ''}${when.isNotEmpty ? '\n$when' : ''}',
-                    maxLines: 3,
-                  ),
-                  trailing: Text(
-                    (data['platform']?.toString() ?? '').toUpperCase(),
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: AppColors.textSecondary,
-                    ),
-                  ),
-                  onTap: () async {
-                    if (!isRead) {
-                      await service.markAdminNotificationRead(doc.id);
-                    }
-                    if (context.mounted) Navigator.pop(context);
-                    onOpenMembers();
-                  },
-                );
-              },
-            );
-          },
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: service.markAllAdminNotificationsRead,
-          child: const Text('Mark all read'),
-        ),
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: const Text('Close'),
-        ),
-      ],
-    );
-  }
-}

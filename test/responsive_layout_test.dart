@@ -61,6 +61,10 @@ class _FakeService extends Fake implements FirebaseService {
   @override
   Stream<QuerySnapshot> getSystemLogs() => Stream.error('offline');
   @override
+  Stream<QuerySnapshot> getAllOrders() => const Stream.empty();
+  @override
+  Stream<QuerySnapshot> getReports() => const Stream.empty();
+  @override
   Stream<QuerySnapshot> getAdmins() => const Stream.empty();
   @override
   Stream<QuerySnapshot> getBanners() => const Stream.empty();
@@ -119,7 +123,8 @@ void main() {
           onNavigateToUsers: ({tier}) {},
         ),
       );
-      expect(find.text('Ads to review'), findsOneWidget);
+      expect(find.textContaining('to review'), findsOneWidget);
+      expect(find.text('Trends'), findsOneWidget);
       await tester.tap(find.text('7 days'));
       await tester.pump(const Duration(seconds: 1));
       expect(tester.takeException(), isNull);

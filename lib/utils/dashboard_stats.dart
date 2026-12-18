@@ -157,3 +157,34 @@ int monthsToShow(Iterable<OrderRecord> orders, DateTime now,
   final span = (now.year - oldest.year) * 12 + now.month - oldest.month + 1;
   return span.clamp(least, most);
 }
+
+/// The running total at the end of each step: everything created up to then.
+List<int> runningTotals(Iterable<DateTime> dates, List<DateTime> starts, DateTime now) {
+  final list = dates.toList()..sort();
+  final totals = <int>[];
+  var i = 0;
+  for (var s = 0; s < starts.length; s++) {
+    final end = s + 1 < starts.length ? starts[s + 1] : DateTime(now.year, now.month, now.day + 1);
+    while (i < list.length && list[i].isBefore(end)) {
+      i++;
+    }
+    totals.add(i);
+  }
+  return totals;
+}
+
+/// How many [dates] fall in the last [days] days, and in the [days] before.
+({int now, int before}) periodCounts(Iterable<DateTime> dates, DateTime now, int days) {
+  final end = DateTime(now.year, now.month, now.day + 1);
+  final start = end.subtract(Duration(days: days));
+  final earlier = start.subtract(Duration(days: days));
+  var current = 0, previous = 0;
+  for (final d in dates) {
+    if (!d.isBefore(start) && d.isBefore(end)) {
+      current++;
+    } else if (!d.isBefore(earlier) && d.isBefore(start)) {
+      previous++;
+    }
+  }
+  return (now: current, before: previous);
+}

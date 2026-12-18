@@ -500,3 +500,241 @@ class StackedMonthChart extends StatelessWidget {
     return items;
   }
 }
+
+/// A number that counts up from zero when it first appears.
+class AnimatedNumber extends StatelessWidget {
+  final num value;
+  final TextStyle style;
+  final String Function(num value)? format;
+  const AnimatedNumber(this.value, {super.key, required this.style, this.format});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: value.toDouble()),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutCubic,
+      builder: (context, v, _) => Text(
+        format?.call(v) ?? NumberFormat.decimalPattern().format(v.round()),
+        style: style,
+      ),
+    );
+  }
+}
+
+/// A small filled trend line without axes, for a headline tile.
+class Sparkline extends StatelessWidget {
+  final List<num> values;
+  final Color color;
+  const Sparkline({super.key, required this.values, required this.color});
+
+  @override
+  Widget build(BuildContext context) {
+    if (values.length < 2) return const SizedBox.shrink();
+    final peak = values.fold<num>(0, (a, b) => math.max(a, b)).toDouble();
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, _) => LineChart(
+        LineChartData(
+          minY: 0,
+          maxY: peak == 0 ? 1 : peak * 1.15,
+          gridData: const FlGridData(show: false),
+          titlesData: const FlTitlesData(show: false),
+          borderData: FlBorderData(show: false),
+          lineTouchData: const LineTouchData(enabled: false),
+          lineBarsData: [
+            LineChartBarData(
+              spots: [
+                for (var i = 0; i < values.length; i++)
+                  FlSpot(i.toDouble(), values[i].toDouble() * t),
+              ],
+              isCurved: true,
+              preventCurveOverShooting: true,
+              color: color,
+              barWidth: 2,
+              dotData: const FlDotData(show: false),
+              belowBarData: BarAreaData(
+                show: true,
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [color.withValues(alpha: 0.30), color.withValues(alpha: 0.0)],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Running totals over time as smooth filled curves on one count axis.
+class GrowthChart extends StatelessWidget {
+  final List<DateTime> starts;
+  final List<ChartSeries> series;
+  const GrowthChart({super.key, required this.starts, required this.series});
+
+  @override
+  Widget build(BuildContext context) {
+    final peak = series.expand((s) => s.values).fold<int>(0, math.max).toDouble();
+    final step = axisStep(peak);
+    final day = DateFormat('d MMM');
+    return Semantics(
+      label: series.map((s) => '${s.label}: ${s.values.isEmpty ? 0 : s.values.last}').join(', '),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final labels = math.max(2, constraints.maxWidth ~/ 80);
+          final every = math.max(1, (starts.length / labels).ceil());
+          return TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0, end: 1),
+            duration: const Duration(milliseconds: 1100),
+            curve: Curves.easeOutCubic,
+            builder: (context, t, _) => LineChart(
+              LineChartData(
+                minY: 0,
+                maxY: axisMax(peak),
+                gridData: _grid(step),
+                borderData: FlBorderData(show: false),
+                titlesData: FlTitlesData(
+                  topTitles: const AxisTitles(),
+                  rightTitles: const AxisTitles(),
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: step,
+                      reservedSize: 36,
+                      getTitlesWidget: (v, meta) => SideTitleWidget(
+                        meta: meta,
+                        child: Text(v.toInt().toString(), style: _axisStyle),
+                      ),
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: 1,
+                      reservedSize: 28,
+                      getTitlesWidget: (v, meta) {
+                        final i = v.round();
+                        final fromEnd = starts.length - 1 - i;
+                        if (i < 0 || fromEnd < 0 || fromEnd % every != 0) {
+                          return const SizedBox.shrink();
+                        }
+                        return SideTitleWidget(
+                          meta: meta,
+                          fitInside: SideTitleFitInsideData.fromTitleMeta(meta, distanceFromEdge: 0),
+                          child: Text(day.format(starts[i]), style: _axisStyle),
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                lineTouchData: LineTouchData(
+                  touchTooltipData: LineTouchTooltipData(
+                    getTooltipColor: (_) => AppColors.sidebarBackground,
+                    fitInsideHorizontally: true,
+                    fitInsideVertically: true,
+                    getTooltipItems: (spots) => [
+                      for (final spot in spots)
+                        LineTooltipItem(
+                          spot == spots.first ? '${day.format(starts[spot.x.round()])}\n' : '',
+                          _tooltipStyle.copyWith(fontWeight: FontWeight.w400),
+                          children: [
+                            TextSpan(
+                              text: '${series[spot.barIndex].label}: '
+                                  '${series[spot.barIndex].values[spot.x.round()]}',
+                              style: _tooltipStyle,
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+                lineBarsData: [
+                  for (final s in series)
+                    LineChartBarData(
+                      spots: [
+                        for (var i = 0; i < s.values.length; i++)
+                          FlSpot(i.toDouble(), s.values[i] * t),
+                      ],
+                      isCurved: true,
+                      preventCurveOverShooting: true,
+                      color: s.color,
+                      barWidth: 3,
+                      dotData: const FlDotData(show: false),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [s.color.withValues(alpha: 0.28), s.color.withValues(alpha: 0.0)],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// One bar split by share, with each part named and given as a percent.
+class SplitBar extends StatelessWidget {
+  final List<StatusSlice> parts;
+  const SplitBar({super.key, required this.parts});
+
+  @override
+  Widget build(BuildContext context) {
+    final total = parts.fold<int>(0, (a, p) => a + p.value);
+    final shown = parts.where((p) => p.value > 0).toList();
+    String pct(int v) => total == 0 ? '0%' : '${(v * 100 / total).round()}%';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 14,
+      children: [
+        ClipRRect(
+          borderRadius: BorderRadius.circular(6),
+          child: SizedBox(
+            height: 14,
+            child: total == 0
+                ? const ColoredBox(color: AppColors.divider)
+                : TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: 1),
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, t, _) => Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 2,
+                      children: [
+                        for (final p in shown)
+                          Expanded(
+                            flex: math.max(1, (p.value * 1000 * t).round()),
+                            child: ColoredBox(color: p.color),
+                          ),
+                        if (t < 1)
+                          Expanded(
+                            flex: math.max(1, (total * 1000 * (1 - t)).round()),
+                            child: const ColoredBox(color: AppColors.divider),
+                          ),
+                      ],
+                    ),
+                  ),
+          ),
+        ),
+        Wrap(
+          spacing: 18,
+          runSpacing: 8,
+          children: [
+            for (final p in parts) LegendDot(color: p.color, label: p.label, value: '${p.value} · ${pct(p.value)}'),
+          ],
+        ),
+      ],
+    );
+  }
+}
