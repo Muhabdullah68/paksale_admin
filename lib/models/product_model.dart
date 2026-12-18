@@ -24,6 +24,8 @@ class ProductModel {
   final String village;
   final String? soldLocation; // Location where the product was sold
   final String? buyerNic; // NIC of the buyer for transparency if > 20k
+  /// Fee due for an ad beyond the free limit (null for free ads).
+  final double? adFee;
   final String platform; // 'web' | 'app' | 'both' — which audience sees this listing
   final DateTime createdAt;
   final bool hasDate; // false when the record has no creation date
@@ -50,6 +52,7 @@ class ProductModel {
     this.soldLocation,
     this.buyerNic,
     this.platform = 'both',
+    this.adFee,
     required this.createdAt,
     this.hasDate = true,
   });
@@ -83,6 +86,7 @@ class ProductModel {
       soldLocation: map['soldLocation'],
       buyerNic: map['buyerNic'],
       platform: map['platform'] ?? 'both',
+      adFee: (map['adFee'] as num?)?.toDouble(),
       createdAt: (map['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       hasDate: map['createdAt'] is Timestamp,
     );

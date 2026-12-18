@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'marketplace_settings_cards.dart';
 import 'package:provider/provider.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -96,6 +97,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
             _buildSectionHeader('General System Settings', Icons.settings_applications_rounded),
             const SizedBox(height: 12),
             _buildGeneralSettingsCard(context, firebaseService),
+            const SizedBox(height: 16),
+            const PaidAdsCard(),
+            const SizedBox(height: 16),
+            const SocialLinksCard(),
 
             const SizedBox(height: 28),
 

@@ -10,6 +10,13 @@ import '../../widgets/admin_ui.dart';
 import '../../widgets/page_header.dart';
 import 'product_details_screen.dart';
 
+/// Label for a pending paid ad: the admin should see the payment first.
+Widget? _feeDue(ProductModel ad) {
+  final fee = ad.adFee;
+  if (fee == null || fee <= 0 || ad.status != ProductStatus.pending) return null;
+  return StatusPill('Fee due Rs ' + NumberFormat('#,##0').format(fee), AppColors.warning);
+}
+
 class ProductsScreen extends StatefulWidget {
   final ProductStatus? initialStatus;
   final bool? filterFeatured;
@@ -270,6 +277,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                         children: [
                           StatusPill.status(ad.status.name),
                           StatusPill.platform(ad.platform),
+                          if (_feeDue(ad) != null) _feeDue(ad)!,
                           if (ad.isSold)
                             const StatusPill('Sold', AppColors.primary),
                         ],
@@ -384,7 +392,10 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               ),
               DataCell(StatusPill.platform(ad.platform)),
-              DataCell(StatusPill.status(ad.status.name)),
+              DataCell(Wrap(spacing: 4, runSpacing: 4, children: [
+                StatusPill.status(ad.status.name),
+                if (_feeDue(ad) != null) _feeDue(ad)!,
+              ])),
               DataCell(
                 Row(
                   children: [
