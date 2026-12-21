@@ -128,7 +128,9 @@ class FirebaseService {
         .limit(listLimit)
         .snapshots()
         .map((snapshot) {
+      // Guests who only chatted without an account are not members.
       return snapshot.docs
+          .where((doc) => doc.data()['isGuest'] != true)
           .map((doc) => UserModel.fromMap(doc.data(), doc.id))
           .toList();
     }));
