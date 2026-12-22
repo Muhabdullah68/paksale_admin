@@ -371,10 +371,20 @@ class _ProductsScreenState extends State<ProductsScreen> {
                   ],
                 ),
               ),
+              // The fee label sits under the price, where it has room to show
+              // the amount (the status column cut it to "Fee due ...").
               DataCell(
-                Text(
-                  ad.priceLabel,
-                  style: cell.copyWith(fontWeight: FontWeight.w700),
+                Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      ad.priceLabel,
+                      style: cell.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    if (_feeDue(ad) != null) _feeDue(ad)!,
+                  ],
                 ),
               ),
               DataCell(
@@ -392,10 +402,7 @@ class _ProductsScreenState extends State<ProductsScreen> {
                 ),
               ),
               DataCell(StatusPill.platform(ad.platform)),
-              DataCell(Wrap(spacing: 4, runSpacing: 4, children: [
-                StatusPill.status(ad.status.name),
-                if (_feeDue(ad) != null) _feeDue(ad)!,
-              ])),
+              DataCell(StatusPill.status(ad.status.name)),
               DataCell(
                 Row(
                   children: [
